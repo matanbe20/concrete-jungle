@@ -96,11 +96,14 @@ export function facadeMaterial(tex, table) {
       const warm = select(store, mix(vec3(1, .78, .55), vec3(1, .92, .80), r2), mix(vec3(1, .50, .19), mix(vec3(1, .68, .37), vec3(.86, .90, 1), r2.mul(select(office, 1, .35))), r1)), lamp = lit.mul(U.night).mul(mix(.35, 1.25, r2)).mul(select(store, 2.2, 1)).add(select(store, .55, 0).mul(U.night.oneMinus()));
       const avgLit = mix(litP.mul(.62).mul(.55), lit.mul(mix(.35, 1.25, r2)).mul(.45), smoothstep(1.6, .5, max(wx, wy))).mul(U.night);
       const glow = mix(warm.mul(avgLit), inside.mul(warm).mul(lamp).mul(1.05), near);
-      const gtint = mix(vec3(.030, .040, .046), mix(vec3(.035, .075, .085), vec3(.055, .065, .085), jit), select(glassy, 1, 0));
-      const gcol = mix(gtint.mul(1.2), inside.mul(select(glassy, .10, .20)).add(gtint.mul(.5)), near), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
+      const gh = hash(seed.mul(149.3)), tintA = select(gh.lessThan(.30), vec3(.066, .076, .084), select(gh.lessThan(.52), vec3(.052, .078, .094), select(gh.lessThan(.70), vec3(.056, .080, .076), select(gh.lessThan(.93), vec3(.088, .094, .098), vec3(.070, .062, .054))))); // gray, blue, green, silver, bronze
+      const gtint = mix(vec3(.034, .038, .041), tintA, select(glassy, 1, 0));
+      // coated glass mirrors sky and sunlit city: brighter toward the top, uneven across the face. Same term near and far, so nothing shifts with distance
+      const mir = select(glassy, 1, .18).mul(mix(.55, 1.25, smoothstep(0, 160, y))).mul(big.mul(.12).add(1)).mul(mix(.38, .72, hash(seed.mul(71.9)))), mirC = mix(tintA.mul(1.5), vec3(.135, .150, .165), .5).mul(mir);
+      const gcol = mix(vec3(.36, .34, .31).mul(select(glassy, .10, .20)), inside.mul(select(glassy, .10, .20)), near).add(gtint.mul(.5)).add(mirC), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
       const jamb = wall.mul(.42), win = mix(jamb, mix(gcol, frameC, frame), glassK), gk = cov.mul(glassK).mul(frame.oneMinus());
       // spandrels on curtain walls
-      const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(2.2), frameC, .35); wall.assign(mix(wall, spC, sp.mul(topGap)));
+      const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(1.5).add(mirC.mul(1.5)), frameC, .4); wall.assign(mix(wall, spC, sp.mul(topGap)));
       const ao = mix(1, .72, smoothstep(3, 0, y)).mul(mix(1, arm.x, .6));
       col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, .28, sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
       emi.assign(glow.mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near)));

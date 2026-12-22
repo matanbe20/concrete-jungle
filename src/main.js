@@ -26,7 +26,7 @@ async function boot() {
   scene.fogNode = fog(hz(), fogF());
   const pm = new THREE.PMREMGenerator(renderer), eS = new THREE.Scene(), eSky = new SkyMesh(); eSky.scale.setScalar(500); eSky.showSunDisc.value = 0; eS.add(eSky); grade(eSky, 0); const gnd = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12, 0, 6.2832, Math.PI / 2 - .06, Math.PI / 2 + .06), new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })), gndC = uniform(new THREE.Color()); gnd.material.colorNode = gndC.mul(mix(.26, 1, smoothstep(-.40, .06, normalize(positionWorld).y))); eS.add(gnd); let envRT;
   const tiles = app.tiles = new Tiles(scene, mats, { radius: +(Q.get('r') || 2200), lod1: 1400, uploads: 2, detail: 1 }); const pools = app.pools = new Pools(scene, tiles); new Props(tiles, pools); const traffic = app.traffic = new Traffic(scene, tiles, pools, +(Q.get('cars') || 700)), people = app.people = new People(scene, tiles, +(Q.get('people') || 700)); await tiles.init(); const far = app.far = new Far(scene, tiles, mats.facade); await far.init(); new Bridges(scene);
-  app.tune = { hz: [.36, .47, .63], blue: .27, cloud: .42, sat: 1.2, env: 1.45, bounce: [.40, .35, .29], glow: .45 }; // clear-day balance, matched to a reference photo
+  app.tune = { hz: [.50, .62, .77], blue: .27, cloud: .42, sat: 1.2, env: 1.45, bounce: [.40, .35, .29], glow: .45 }; // clear-day balance, matched to a reference photo
   const state = app.state = { y: 2026, m: 6, d: 10, h: 16.5, weather: 'clear', exposure: 1 }; let dirty = true;
   const W = { clear: [.30, .35, .000016, 0, 1, 1], overcast: [.96, .9, .00011, 0, .06, .8], rain: [1, 1, .00026, 1, .03, .55], fog: [1, .8, .0016, .35, .05, .75] };
   function light() {

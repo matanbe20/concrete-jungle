@@ -36,6 +36,7 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Fixed: a tile that unloaded and loaded again crashed the animation loop. Fixed: dropped tiles leaked 540-790 MB per round trip of the island. Now 337 MB heap and 633 MB GPU, flat over three round trips (`tests/test_roam.mjs`).
 
 - Colour and light rebalanced against a real photo of the Brooklyn Bridge view (`tools/colour.mjs`). Sky fill light was several times too strong. Darkest 1 % of the image 0.43 -> 0.22 (photo 0.03), median brightness 0.80 -> 0.50 (photo 0.46), mean saturation 0.13 -> 0.24 (photo 0.28). Shadows are still lighter than in the photo.
+- Fixed: glass towers turned solid navy at a distance, and buildings outside Manhattan had black roofs (division by zero). Glass now has silver, gray, blue, green and bronze tints and the same reflection term near and far.
 
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps | median ms | 99 % ms | draw calls | M triangles |
@@ -49,6 +50,10 @@ Midtown tiles only (25). JS heap 164-232 MB.
 About 40 % slower than the Midtown-only build. **A mid-range card would probably miss 60 fps at 1440p; not measured.** Draw calls and shadow passes are the first things to cut.
 
 ## Still open
+- Requested: St. Patrick's Cathedral modelled properly (twin openwork spires, buttresses, tracery windows, pale marble); it is a plain block now
+- Requested: street signs at intersections showing the actual street and avenue names
+- Downtown towers with their real materials (40 Wall Street's green roof, 8 Spruce Street's rippled steel, Woolworth Building)
+- Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
 - Address search and building info, cinematic tour, time and weather panel, quality presets
 - Performance work, WebGL2 fallback (never run)
