@@ -1,11 +1,8 @@
-// Suspension and cantilever bridges. Tower positions, plan sizes and heights are from OpenStreetMap; decks are the city's surveyed roadbeds.
+// The other suspension and cantilever bridges (the Brooklyn, Manhattan and George Washington Bridges are in crossings.js). Tower positions, plan sizes and heights are from OpenStreetMap; decks are the city's surveyed roadbeds.
 import * as THREE from 'three/webgpu'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { positionWorld, vec3, float, mix, fract, step, smoothstep, fwidth, max } from 'three/tsl'; import { U } from './env.js';
 // t: towers [x, north], h: tower top, w: cable plane spacing, deck: roadway height at towers / mid-span, side: side span lengths
 export const BR = [
-  { n: 'Brooklyn', t: [[-734.2, -4922.7], [-1070.6, -4571.3]], h: 82.9, off: [-12.5, -4, 4, 12.5], deck: [37, 41], side: [284, 284], kind: 'stone', w: 42.8, d: 16.7 },
-  { n: 'Manhattan', t: [[-318.7, -4810.4], [-492.1, -4400]], h: 102, off: [-14.6, -6, 6, 14.6], deck: [46.3, 49.8], side: [221, 221], kind: 'steel', col: 0x4a6f8c, w: 36.4, d: 7.8 },
   { n: 'Williamsburg', t: [[916.2, -3779.7], [1369.3, -3961.3]], h: 94, off: [-17, 17], deck: [39.6, 43.7], side: [180, 180], kind: 'steel', col: 0x7d8286, w: 36.8, d: 12.2, back: 1 },
-  { n: 'George Washington', t: [[2264.8, 11598], [3297.4, 11332.1]], h: 184, off: [-17, -14, 14, 17], deck: [70.8, 76], side: [186, 198], kind: 'steel', col: 0x8f979c, w: 73, d: 28, lattice: 1 },
   { n: 'Triborough', t: [[4870.9, 3653.1], [5082.3, 3289.5]], h: 96, off: [-15, 15], deck: [43, 47.4], side: [215, 215], kind: 'steel', col: 0x8a9094, w: 32.3, d: 5 },
 ];
 const QB = { t: [[2239.7, 1160.5], [2553.3, 981.8], [2719.2, 886.7], [2980.7, 738.3]], h: 110, w: 28, d: 47 };

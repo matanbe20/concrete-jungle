@@ -2,7 +2,7 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington; from config import *
+import met, library, washington, bridges; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
@@ -197,10 +197,10 @@ def tile(key):
         P, H = sp[near], sz[near]
         def zd(x, y, P=P, H=H):
             D = (np.asarray(x)[:, None] - P[None, :, 0]) ** 2 + (np.asarray(y)[:, None] - P[None, :, 1]) ** 2; w = 1 / (D + 60) ** 1.5; h = (w * H).sum(1) / w.sum(1); return np.maximum(h, Z(x, y) + .03)
-        c = shapely.intersection(g, box); drape(m, c, "road", zd, cells, tree)
+        c = shapely.intersection(g, box); drape(m, c, "road" if k < S["walks0"] else "sidewalk", zd, cells, tree); ends = shapely.union_all([shapely.boundary(bridges.zone(v)) for v in bridges.BR.values()]).buffer(.3)
         for p in polys(c):
             for r in (p.exterior, *p.interiors):
-                l0 = shapely.LineString(r.coords)
+                l0 = shapely.difference(shapely.LineString(r.coords), ends)
                 for l in shapely.get_parts(shapely.intersection(l0, inner)):
                     if l.geom_type == "LineString" and l.length > .05:
                         m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - 1.5, Z(x, y) - .2), lambda x, y: zd(x, y) + .9); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + .9)
@@ -249,8 +249,11 @@ def setup():
     lift = sp[:, 2] - Z(xy[:, 0], xy[:, 1]); hi = np.zeros(len(g), bool)
     for i in np.nonzero(c == "350000")[0]:
         k = S["bspot"][0].query(g[i], predicate="intersects"); hi[i] = len(k) > 1 and np.median(lift[k]) > 4
-    print("elevated roadbeds", hi.sum(), flush=True); reg("road", g[np.isin(c, ["350000", "350010"]) & ~hi]); reg("inter", g[c == "350010"]); reg("deck", g[(c == "350020") | hi])
-    g, P = load("sidewalk"); reg("sidewalk", g)
+    wa = [q for f in nd("hydro") if f["properties"]["feat_code"] in ("2620", "2660") for q in polys(local(shapely.from_geojson(json.dumps(f["geometry"]))))]; wt = STRtree(wa)
+    for i in np.nonzero((c == "350000") & ~hi)[0]: hi[i] = sum(shapely.intersection(shapely.make_valid(g[i]), wa[j]).area for j in wt.query(g[i], predicate="intersects")) > 400  # no street runs on the water
+    g = bridges.cut(g)
+    print("elevated roadbeds", hi.sum(), flush=True); reg("road", g[np.isin(c, ["350000", "350010"]) & ~hi]); reg("inter", g[c == "350010"]); dk = g[(c == "350020") | hi]
+    g, P = load("sidewalk"); g, on = bridges.cut(g, True); reg("sidewalk", g[~on]); reg("deck", np.r_[dk, g[on]]); S["walks0"] = sum(not x.is_empty for x in dk)  # what is left of a bridge's own walkway is raised as well
     g, P = load("parks"); c = np.array([p["sub_code"] for p in P]); land = np.isin(c, ["498000", "498500", "495000"]); PK = g[land]; paved = np.array([p.get("landuse") == "Triangle/Plaza" for p in P]); OS = json.loads((RAW / "park_osm.json").read_text())
     def areas(*K): return [q for k, t, a in OS if k in K for r in a for q in polys(shapely.make_valid(local(shapely.Polygon(r[0], [h for h in r[1:] if len(h) > 3]))))]
     reg("grass", np.array([*g[land & ~paved], *areas("area:landuse=grass", "area:leisure=garden", "area:natural=scrub", "area:natural=shrubbery")], object)); reg("bed", areas("area:landuse=flowerbed")); reg("sand", areas("area:natural=sand", "area:natural=beach")); reg("rock", areas("area:natural=bare_rock"))
@@ -262,7 +265,7 @@ def setup():
         t = e.get("tags", {})
         if e["type"] == "node" and t.get("highway") == "traffic_signals": sg.append((e["lon"], e["lat"]))
         if e["type"] == "way" and t.get("highway") in ("footway", "path", "cycleway") and len(e["geometry"]) > 1 and t.get("tunnel") != "yes": paths.append(shapely.LineString([(p["lon"], p["lat"]) for p in e["geometry"]]))
-    paths = local(np.array(paths, object)); hit = np.unique(T.query(paths, predicate="intersects")[0]); reg("path", shapely.buffer(paths[hit], 1.6, cap_style="flat", quad_segs=2))
+    paths = local(np.array(paths, object)); hit = np.unique(T.query(paths, predicate="intersects")[0]); reg("path", bridges.cut(shapely.buffer(paths[hit], 1.6, cap_style="flat", quad_segs=2)))
     S["signals"] = STRtree(local(shapely.points(np.array(sg))))
     g, P = load("centerline"); k = [i for i, p in enumerate(P) if p["rw_type"] in ("1", "2", "3", "9") and p.get("trafdir") in ("FT", "TF", "TW") and p.get("status") == "2"]
     L = [(q, P[i]) for i in k for q in shapely.get_parts(shapely.line_merge(g[i]))]; G = np.array([a for a, _ in L], object); S["center"] = (STRtree(G), G, [b for _, b in L])

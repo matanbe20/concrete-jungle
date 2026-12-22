@@ -110,10 +110,11 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - New York Public Library modelled by hand (`src/library.js`, `pipeline/library.py`, `tests/test_library.mjs`): portico with name, statues and lanterns, wings, Bryant Park side, fountains, walkable terrace and steps, sculpted lions (`src/sculpt.js`).
 - Washington Square: the arch modelled by hand at its published size and walkable underneath, fountain with steps and jets, paving everywhere that is not a mapped lawn (`src/washington.js`, `pipeline/washington.py`, `tests/test_washington.mjs`).
 - Glass towers no longer turn into flat pale blue boxes from afar: walls with stone or metal piers and bands besides all-glass ones, mottled panes, machinery floors; 36 well-known towers have their real finish (`pipeline/build_looks.py`), One Vanderbilt among them.
-- Next, as requested: Brooklyn, Manhattan and George Washington Bridges; Chinatown and Koreatown; Trump Tower, Billionaires' Row and Macy's at Herald Square.
+- Brooklyn, Manhattan and George Washington Bridges modelled by hand on their surveyed road heights (`src/crossings.js`, `pipeline/bridges.py`, `tests/test_bridges.mjs`): towers, cables, stays, trusses, anchorages and approaches; walkable promenade and walkways, moving traffic. Roadways that the survey had but the tiles laid on the ground are raised again.
+- Next, as requested: Chinatown and Koreatown; Trump Tower, Billionaires' Row and Macy's at Herald Square.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
 
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
-- Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
+- Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), traffic on the other bridges, more review rounds
 - Performance work, WebGL2 fallback (never run)

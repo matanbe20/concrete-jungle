@@ -39,11 +39,13 @@ export class Controls {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); c = C[key] = { sig, x: p.x, z: p.z, m: new THREE.Mesh(g) }; return c.m;
   }
   fast(o, d, far, key) { if (key === 'bm' && far > 45) return this.hit(o, d, far, key); this.ray.set(o, d); this.ray.near = 0; this.ray.far = far; return this.ray.intersectObject(this.local(key, o), false)[0]; }
-  floor(p) { const h = this.fast(new THREE.Vector3(p.x, p.y + .6, p.z), DOWN, 2000, 'gm'); return h ? h.point.y : null; }
+  floor(p) { const h = this.fast(new THREE.Vector3(p.x, p.y + .6, p.z), DOWN, 2000, 'gm'), g = h ? h.point.y : null, b = this.app.crossings?.floor(p.x, p.z, p.y - EYE) ?? null, y = b !== null && (g === null || b > g) ? b : g; this.up = y !== null && y === b; return y; }
+  // on a bridge walkway the railings, the tower piers and the edge hold you: slide along them
+  rail(p, m) { const X = this.app.crossings; if (!X || X.floor(p.x, p.z, p.y - EYE) === null || p.y - EYE - this.tiles.height(p.x, p.z) < 2.5) return; const ok = (x, z) => X.floor(x, z, p.y - EYE) !== null || Math.abs((this.fast(new THREE.Vector3(x, p.y + .6, z), DOWN, 3, 'gm')?.point.y ?? -99) - p.y + EYE) < .7; if (ok(p.x + m.x, p.z + m.z)) return; const b = X.B.find(b => { const [s, o] = b.so(p.x, p.z); return s > b.s0 - 1 && s < b.s1 + 1 && Math.abs(o) < 20; }), a = b ? m.x * b.C - m.z * b.S : 0, c = b ? m.x * b.S + m.z * b.C : 0; if (b && ok(p.x + a * b.C, p.z - a * b.S)) { m.x = a * b.C; m.z = -a * b.S; } else if (b && ok(p.x + c * b.S, p.z + c * b.C)) { m.x = c * b.S; m.z = c * b.C; } else m.set(0, 0, 0); }
   open(x, z) { const o = new THREE.Vector3(x, 700, z); return this.hit(o, DOWN, 1000, 'gm') && !this.hit(o, DOWN, 1000, 'bm'); }
   toggle() {
     if (this.mode === 'walk') { this.mode = 'fly'; this.vel.set(0, 0, 0); this.label(); return true; }
-    const c = this.cam.position; let s = null; for (let r = 0; r <= 160 && !s; r += r < 40 ? 5 : 12) for (let a = 0, n = r ? 10 : 1; a < n; a++) { const x = c.x + Math.cos(a / n * 6.283) * r, z = c.z + Math.sin(a / n * 6.283) * r; if (this.open(x, z)) { s = [x, z]; break; } }
+    const c = this.cam.position, X = this.app.crossings; let s = null; for (let r = 0; r <= 24 && X; r += 2) for (let a = 0, n = r ? 16 : 1; a < n; a++) { const x = c.x + Math.cos(a / n * 6.283) * r, z = c.z + Math.sin(a / n * 6.283) * r, y = X.floor(x, z, 1e9, -.3); if (y === null || Math.abs(c.y - y) > 40 || y - this.tiles.height(x, z) < 3) continue; c.set(x, y + EYE, z); this.cam.rotation.x = clamp(this.cam.rotation.x, -.1, .25); this.mode = 'walk'; this.vel.set(0, 0, 0); this.label(); return true; } for (let r = 0; r <= 160 && !s; r += r < 40 ? 5 : 12) for (let a = 0, n = r ? 10 : 1; a < n; a++) { const x = c.x + Math.cos(a / n * 6.283) * r, z = c.z + Math.sin(a / n * 6.283) * r; if (this.open(x, z)) { s = [x, z]; break; } }
     if (!s) { this.btn.textContent = 'No street here, move closer to land'; setTimeout(() => this.label(), 2500); return false; }
     c.x = s[0]; c.z = s[1]; c.y = this.hit(new THREE.Vector3(c.x, 700, c.z), DOWN, 1000, 'gm').point.y + EYE; this.cam.rotation.x = clamp(this.cam.rotation.x, -.1, .25); this.mode = 'walk'; this.vel.set(0, 0, 0); this.label(); return true;
   }
@@ -57,7 +59,7 @@ export class Controls {
       const L = m.length(), d = m.clone().divideScalar(L), pad = walk ? R : 1.5, o = walk ? new THREE.Vector3(p.x, p.y - .7, p.z) : p, h = this.fast(o, d, L + pad, 'bm'); if (!h) break;
       const n = h.face.normal.clone(); if (walk) n.setY(0); if (n.lengthSq() < 1e-6) break; n.normalize(); const into = m.dot(n); if (into >= 0) break; const room = Math.max(0, h.distance - pad) * -d.dot(n); m.addScaledVector(n, -into - Math.min(room, -into)); this.vel.addScaledVector(n, -Math.min(0, this.vel.dot(n))); if (i === 2) m.set(0, 0, 0);
     }
-    if (walk) { const q = p.clone().add(m), y = this.floor(q); if (y === null) { this.vel.set(0, 0, 0); } else { p.x = q.x; p.z = q.z; } const t = (y ?? p.y - EYE) + EYE; p.y += (t - p.y) * (1 - Math.exp(-dt * 14)); }
+    if (walk) { this.rail(p, m); const q = p.clone().add(m), y = this.floor(q); if (y === null) { this.vel.set(0, 0, 0); } else { p.x = q.x; p.z = q.z; } const t = (y ?? p.y - EYE) + EYE; p.y += (t - p.y) * (1 - Math.exp(-dt * 14)); }
     else { p.add(m); p.x = clamp(p.x, -9000, 9000); p.z = clamp(p.z, -17000, 12000); p.y = clamp(p.y, Math.max(1, this.tiles.height(p.x, p.z)) + 1.5, 4000); }
   }
 }
