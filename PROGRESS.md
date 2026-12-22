@@ -113,7 +113,8 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Brooklyn, Manhattan and George Washington Bridges modelled by hand on their surveyed road heights (`src/crossings.js`, `pipeline/bridges.py`, `tests/test_bridges.mjs`): towers, cables, stays, trusses, anchorages and approaches; walkable promenade and walkways, moving traffic. Roadways that the survey had but the tiles laid on the ground are raised again.
 - Chinatown and Koreatown (`src/quarters.js`, `pipeline/build_quarters.py`, `pipeline/quarters_osm.py`, `tests/test_quarters.mjs`): about 1,200 Chinese and Korean signs on the surveyed shop walls, trades from the shops OpenStreetMap maps, lanterns over Mott, Pell, Doyers and Bayard Streets, Kimlau War Memorial, statues of Lin Zexu, Confucius and Sun Yat-sen, bilingual street signs and Korea Way, more people.
 - Shop windows everywhere show goods and posters. Fixed: cars and people near the edge of a map tile could float until the next tile had loaded.
-- Next, as requested: Trump Tower, Billionaires' Row and Macy's at Herald Square.
+- Macy's at Herald Square (`src/macys.js`): 1902 Broadway front, 34th and 35th Street sides, caryatid entrance, pale western blocks with the upright name, the red corner sign, window displays. The James Gordon Bennett Memorial (`src/herald.js`), which the survey had as a plain box, has its niche, Minerva, bell and ringers.
+- Trump Tower and Billionaires' Row (`src/row.js`): bronze glass, terraces with trees, Fifth Avenue entrance and clock; 53 West 53rd's tapering slabs and One57's curved caps by hand; open floors on 432 Park, plain glass faces on 111 West 57th, limestone on 220 Central Park South. `tests/test_midtown.mjs` checks outlines, heights, terrace trees and that no surveyed wall shows through.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
 
 ## Still open
