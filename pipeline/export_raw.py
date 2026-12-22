@@ -3,6 +3,9 @@ import json, struct, sys, numpy as np
 from build_tiles import Z as demz
 from config import *
 TS = 512; ZZ = np.load(WORK / "buildings.npz"); V, N, D, I, vo, io = (ZZ[k] for k in ("V", "N", "D", "I", "vo", "io")); A = json.loads((WORK / "buildings.json").read_text())
+import washington as _w  # the survey has the Washington Arch as one solid block: give it its opening, so that people can walk through
+_v, _i = _w.arch(); _a = _w.ARCH; _s = lambda M, o, new: np.concatenate([M[:o[_a]], new.astype(M.dtype), M[o[_a + 1]:]]); V, N, D, I = _s(V, vo, _v), _s(N, vo, np.zeros((len(_v), 3))), _s(D, vo, np.zeros((len(_v), D.shape[1]))), _s(I, io, _i.reshape(I[:len(_i)].shape) if I.ndim == 1 else _i)
+vo, io = (np.concatenate([o[:_a + 1], o[_a + 1:] + n - (o[_a + 1] - o[_a])]) for o, n in ((vo.astype("i8"), len(_v)), (io.astype("i8"), len(_i))))
 P = np.load(WORK / "props.npy"); (WORK / "raw").mkdir(exist_ok=True); tiles = json.loads((WORK / "tiles.json").read_text()); man = []
 DT = np.load(WORK / "details.npy").astype("f8"); _k = np.floor(DT[:, 1:3] / TS).astype(int); _o = np.lexsort((_k[:, 1], _k[:, 0])); DT = DT[_o]; _k = _k[_o]; _c = np.nonzero(np.concatenate([[True], (_k[1:] != _k[:-1]).any(1), [True]]))[0]; DS = {tuple(_k[a].tolist()): slice(a, b) for a, b in zip(_c[:-1], _c[1:])}
 WALK = json.loads((WORK / "walks.json").read_text())

@@ -59,6 +59,7 @@ def buildings():
     i = np.nonzero(big & (use < 1.5) & (fl >= 9) & (W > 12) & (r[:, 3] < .55) & np.isin(st, [2, 5, 1, 8]) & (bl < g + 2))[0]; e = P(i, W[i] / 2); put("canopy", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], 1, 1, 1, r[i, 4])
     i = np.nonzero(big & (st == 0) & (use < 1.5) & (ret < .5) & (fl >= 3) & (fl <= 6) & (W > 4) & (W < 9.5) & (bl < g + 2) & (yr < 1925))[0]; e = P(i, np.where(r[i, 5] < .85, .5, k[i] - .5) * bw[i]); put("stoop", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], np.clip(bw[i] / 2.15, .8, 1.15), 1, 1, seed[i])
 
+import washington; FOUNTAIN = washington.disc(washington.R + 1)  # modelled by hand
 def parks():
     P = json.loads((RAW / "park_osm.json").read_text()); by = {}
     for k, t, g in P: by.setdefault(k, []).append((t, g))
@@ -79,7 +80,7 @@ def parks():
         for t, g in by[k]:
             try: h = float(str(t.get("height", hh)).split()[0])
             except ValueError: h = hh
-            q = shapely.get_coordinates(shapely.segmentize(shapely.LineString(xy(g)), 2.4)); a, b = q[:-1], q[1:]; l = np.hypot(*(b - a).T); m = (a + b) / 2; ok = (l > .1) & free(m)
+            q = shapely.get_coordinates(shapely.segmentize(shapely.LineString(xy(g)), 2.4)); a, b = q[:-1], q[1:]; l = np.hypot(*(b - a).T); m = (a + b) / 2; ok = (l > .1) & free(m) & ~shapely.contains_xy(FOUNTAIN, m)
             if ok.any(): u = (b - a)[ok] / l[ok, None]; put(o, m[ok, 0], m[ok, 1], np.minimum(z(a[ok]), z(b[ok])) - .05, np.arctan2(u[:, 1], u[:, 0]), l[ok] * 1.02, np.clip(h, .3, 4), 1); L += ok.sum()
         print(o, L)
     for k, o, sp in (("area:natural=scrub", "shrub", 2.6), ("area:natural=shrubbery", "shrub", 1.7), ("area:landuse=flowerbed", "flower", .9)):

@@ -2,7 +2,7 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library; from config import *
+import met, library, washington; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
@@ -166,6 +166,8 @@ def tile(key):
         g = safe(shapely.intersection, met.plaza(), left); left = safe(shapely.difference, left, g); met.build(m, Z, drape, cells, tree, g); P0 = met.plaza(); up0 = up; up = lambda x, y: np.where(shapely.contains_xy(P0, x, y), met.ground(x, y, Z), up0(x, y))
     if key in library.TILES:
         g = safe(shapely.intersection, library.region(), left); left = safe(shapely.difference, left, g); library.build(m, box, drape, cells, tree, g); P1 = library.region(); up1 = up; up = lambda x, y: np.where(shapely.contains_xy(P1, x, y), np.where(library.frame(x, y)[1] < library.EDGE, library.TER, library.walk(x, y)), up1(x, y))
+    if key in washington.TILES:
+        g = safe(shapely.intersection, washington.region(), left); left = safe(shapely.difference, left, g); washington.build(m, box, drape, cells, tree, g, up)
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
@@ -204,6 +206,7 @@ def tile(key):
                         m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - 1.5, Z(x, y) - .2), lambda x, y: zd(x, y) + .9); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + .9)
     lamps, sig, graph = streets(b, box, m, rng)
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
+    if key in washington.TILES: tr = tr[~shapely.contains_xy(shapely.union(washington.solid().buffer(2.5), washington.world(shapely.box(-13, -24, 13, 13))), tr[:, 0], tr[:, 1])]  # the canopy height map takes the arch itself for a tree
     if key == met.TILE:
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
