@@ -73,9 +73,24 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - The frame is still limited by the processor (draw submission), not the graphics card. **Mid-range hardware has not been measured**, so the 60 fps target is likely but unproven.
 - `tools/cost.mjs` and `tools/profile.mjs` show where frame time goes.
 
+## Glass, building detail, parks, Statue of Liberty
+- Glass walls trace their reflection through a height and colour map of the real city, so they show blue sky and the buildings opposite instead of flat grey (`src/mirror.js`, `pipeline/build_mirror.py`).
+- 689,734 details: fire escapes, cornices, window air-conditioners, awnings, stoops, hydrants; park benches, lamps, bins, fences, walls, flower beds and rock outcrops from OpenStreetMap. Grass blades grow within 34 m of a low camera (`src/details.js`, `src/grass.js`).
+- Statue of Liberty: torch at 92.99 m, facing 147 degrees, on the star fort (`src/liberty.js`, `tests/test_liberty.mjs`).
+- Fixed on review: air-conditioners and cornices floating beside stepped walls (115,999 dropped), giant blue flag bars, speckled awnings, grass not filling after a jump, landmark finishes lost when tiles are rebuilt (now automatic and tested).
+
+Measured at 2560x1440, Chrome, WebGPU, RTX 5080 (far above mid-range; mid-range is still unmeasured):
+| View | fps before | fps now | 99 % ms | draw calls | M triangles | GPU MB |
+|---|---|---|---|---|---|---|
+| Top of the Rock | 269 | 257 | 4.5 | 696 | 16.3 | 853 |
+| Fifth Avenue | 239 | 224 | 5.6 | 789 | 21.8 | 894 |
+| Times Square, night | 214 | 194 | 5.9 | 945 | 22.6 | 901 |
+| 46th Street, aerial | 235 | 225 | 5.3 | 706 | 17.7 | 966 |
+
+Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first lap still has one 235 ms hitch.
 ## Still open
 - Night: wet-street reflections of signs and lamps in rain are still missing.
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
-- Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
+- Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
 - Address search and building info, cinematic tour, time and weather panel, quality presets
 - Performance work, WebGL2 fallback (never run)

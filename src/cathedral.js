@@ -2,20 +2,21 @@
 // Local frame: x along the nave towards Madison Avenue, y up (NAVD88 metres), z to the south. kinds: 0 marble 1 stained glass 2 slate 3 dark opening 4 bronze door
 import * as THREE from 'three/webgpu'; import { Fn, If, attribute, varying, positionLocal, normalLocal, vec2, vec3, float, mix, step, smoothstep, clamp, max, abs, floor, fract, fwidth, select, hash, mx_noise_float, property } from 'three/tsl'; import { U } from './env.js'; import { skyVis } from './sky_occ.js';
 export const CATHEDRAL = 1269; const AT = [796.95, 1121.97], ANG = -.497, B = 21.4, G = 23.8, V = (x, y, z) => [x, y, z];
-class Kit {
+export class Kit {
   constructor() { this.p = []; this.n = []; this.k = []; }
   tri(a, b, c, k = 0) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-7) return; for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0] / l * 127, n[1] / l * 127, n[2] / l * 127, 0); this.k.push(k); } }
   quad(a, b, c, d, k) { this.tri(a, b, c, k); this.tri(a, c, d, k); }
-  mesh(mat, name) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true)); g.setAttribute('kind', new THREE.Float32BufferAttribute(this.k, 1)); const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = true; m.position.set(AT[0], 0, -AT[1]); m.rotation.y = ANG; m.translateZ(.4); m.updateMatrix(); m.matrixAutoUpdate = false; m.updateMatrixWorld(true); g.computeBoundingSphere(); return m; }
+  raw(mat, name) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.n), 4, true)); g.setAttribute('kind', new THREE.Float32BufferAttribute(this.k, 1)); const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = true; g.computeBoundingSphere(); return m; }
+  mesh(mat, name) { const m = this.raw(mat, name); m.position.set(AT[0], 0, -AT[1]); m.rotation.y = ANG; m.translateZ(.4); m.updateMatrix(); m.matrixAutoUpdate = false; m.updateMatrixWorld(true); return m; }
 }
 // a wall frame: x along the wall, y height, z outwards
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], UP = [0, 1, 0];
 const frame = (x, z, ang, Y = UP, y = 0) => { const Zh = [Math.cos(ang), 0, Math.sin(ang)], X = cross(UP, Zh), Z = Y === UP ? Zh : cross(X, Y); return (a, b, c) => [x + X[0] * a + Y[0] * b + Z[0] * c, y + X[1] * a + Y[1] * b + Z[1] * c, z + X[2] * a + Y[2] * b + Z[2] * c]; };
 const E = 0, S = Math.PI / 2, W = Math.PI, N = -Math.PI / 2, WORLD = (a, b, c) => [a, b, c];
 const arc = (a, p, n = 5) => { const L = []; for (let i = 0; i <= n; i++) { const t = Math.PI - Math.PI / 3 * i / n; L.push([a + 2 * a * Math.cos(t), p + 2 * a * Math.sin(t)]); } return L.concat(L.slice(0, -1).reverse().map(([x, y]) => [-x, y])); }, ring = (x, y, r, n = 12) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 6.28318), y + r * Math.sin(i / n * 6.28318)]);
-function taper(K, F, a, y0, b, y1, k = 0) { // a, b: [x0, x1, z0, z1] at the bottom and top
+export function taper(K, F, a, y0, b, y1, k = 0) { // a, b: [x0, x1, z0, z1] at the bottom and top
   const P = (r, y) => [F(r[0], y, r[3]), F(r[1], y, r[3]), F(r[1], y, r[2]), F(r[0], y, r[2])], p = P(a, y0), q = P(b, y1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; K.quad(p[i], p[j], q[j], q[i], k); } K.quad(q[0], q[1], q[2], q[3], k); }
-const box = (K, F, x0, x1, y0, y1, z0, z1, k = 0) => { taper(K, F, [x0, x1, z0, z1], y0, [x0, x1, z0, z1], y1, k); K.quad(F(x0, y0, z0), F(x1, y0, z0), F(x1, y0, z1), F(x0, y0, z1), k); };
+export const box = (K, F, x0, x1, y0, y1, z0, z1, k = 0) => { taper(K, F, [x0, x1, z0, z1], y0, [x0, x1, z0, z1], y1, k); K.quad(F(x0, y0, z0), F(x1, y0, z0), F(x1, y0, z1), F(x0, y0, z1), k); };
 function bar(K, F, P, h, z0, z1, closed, k = 0) { // raised moulding along a path
   const n = P.length, O = P.map((p, i) => { const a = P[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = P[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], d1 = [p[0] - a[0], p[1] - a[1]], d2 = [b[0] - p[0], b[1] - p[1]], l1 = Math.hypot(...d1) || 1, l2 = Math.hypot(...d2) || 1, t = [(l1 > 1.0001e-9 && i || closed ? d1[0] / l1 : 0) + d2[0] / l2, (i || closed ? d1[1] / l1 : 0) + d2[1] / l2], l = Math.hypot(...t) || 1, m = [-t[1] / l, t[0] / l], c = Math.max(.45, Math.abs((d2[0] || d2[1] ? m[0] * -d2[1] / l2 + m[1] * d2[0] / l2 : 1))); return [m[0] * h / c, m[1] * h / c]; });
   for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n, a = P[i], b = P[j], o = O[i], q = O[j], A = z => [F(a[0] + o[0], a[1] + o[1], z), F(b[0] + q[0], b[1] + q[1], z), F(b[0] - q[0], b[1] - q[1], z), F(a[0] - o[0], a[1] - o[1], z)], f = A(z1), g = A(z0); K.quad(f[3], f[2], f[1], f[0], k); K.quad(f[0], f[1], g[1], g[0], k); K.quad(f[2], f[3], g[3], g[2], k); } }

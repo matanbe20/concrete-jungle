@@ -16,13 +16,16 @@ uv sync
 uv run python pipeline/download.py
 uv run python pipeline/build_dem.py
 uv run python pipeline/build_buildings.py
+uv run --with osmium python pipeline/park_download.py   # benches, fences, hydrants, rocks from OpenStreetMap
 uv run python pipeline/build_tiles.py
+uv run python pipeline/build_details.py  # fire escapes, cornices, awnings, park furniture
 uv run python pipeline/build_context.py
 uv run python pipeline/build_svf.py
 uv run python pipeline/build_lampmap.py
 uv run python pipeline/export_raw.py
 node pipeline/pack.mjs
-uv run python pipeline/build_looks.py    # landmark finishes
+uv run python pipeline/build_mirror.py   # city map that glass buildings reflect
+node pipeline/liberty.mjs                # Statue of Liberty figure
 uv run python pipeline/build_find.py     # address search
 uv run python pipeline/build_signs.py    # street-name signs
 uv run python pipeline/build_night.py    # street-lamp points, lamp map, skyline map
@@ -31,23 +34,28 @@ uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
 uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 npm run dev
 ```
-`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
+`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
 
 ## Data and licences
 | Source | Used for | Terms |
 |---|---|---|
 | NYC Open Data: building footprints, 3-D Building Model, PLUTO, centerlines, roadbed, sidewalks, parks, hydrography, elevation points, Forestry Tree Points, AddressPoint, CommonPlace | buildings, streets, ground, trees | NYC Admin Code 23-502 and 23-504: no licence required, no warranty. The data here has been reprojected, cleaned and simplified |
 | USGS 3DEP 1 m elevation | terrain | public domain |
-| OpenStreetMap | newer tower shapes, signals, paths, bridges | © OpenStreetMap contributors, ODbL |
+| OpenStreetMap | newer tower shapes, signals, paths, bridges; park benches, lamps, fences, walls, rocks, flower beds and hydrants (BBBike extract) | © OpenStreetMap contributors, ODbL |
 | Overture Maps buildings | New Jersey buildings | ODbL |
 | Canopy height map, Meta and World Resources Institute | position and height of park trees | CC BY 4.0 |
 | Natural Earth 10 m land | coastline beyond the mapped area | public domain |
+| "Statue Of Liberty Bronze Model" by jerryfisher | the statue's figure | CC BY 4.0, [notice](public/licenses/statue-of-liberty.txt) |
 | Microsoft Rocketbox | pedestrians and walk cycles | MIT, [notice](public/licenses/microsoft-rocketbox.txt) |
 | Poly Haven | surface textures, product and landscape pictures in the billboards | CC0 |
 
 City data is provided by the City of New York without warranty; this project is not affiliated with the City.
 
 ## Known inaccuracies
+- Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
+- Park rocks have their mapped outline but an estimated height. Some shrubs and flowers are filled in by rule inside mapped beds.
+- The Statue of Liberty's figure is a scan of a small bronze replica, scaled to the real 46 m. The fort and terraces follow the mapped plan; the pedestal is modelled by hand.
+- Glass towers reflect the sky and a simplified map of the city (8 m squares), not every window. Cars, trees and people do not appear in them.
 - Street lamps stand on real streets, but their spacing is regular, not surveyed. Which windows are lit is random, by building use and hour.
 - Times Square screens hang on real walls; their exact sizes and all adverts are invented.
 - 44 tall recent buildings are plain extrusions of their footprint, without setbacks.

@@ -19,8 +19,8 @@ export function groundMaterial(tex) {
       const t = lay(2, 2.6), g = abs(fract(P.xz.div(1.524)).sub(.5)), w = fwidth(P.xz.div(1.524)), j = max(smoothstep(vec2(.5).sub(w).sub(.006), vec2(.5).sub(.004), g).x, smoothstep(vec2(.5).sub(w).sub(.006), vec2(.5).sub(.004), g).y), f = fract(sin(dot(floor(P.xz.div(1.524).add(.5)), vec2(12.9, 78.2))).mul(43758.5));
       col.assign(vec3(.33, .32, .30).mul(t).mul(mix(.86, 1.1, f)).mul(n1.mul(.14).add(1)).mul(j.mul(.45).oneMinus()));
     }).ElseIf(c.lessThan(2.5), () => { col.assign(vec3(.27, .26, .245).mul(lay(4, 3.4)).mul(n1.mul(.2).add(1))); })
-      .ElseIf(c.lessThan(3.5), () => { const t = lay(6, 2.8), g = mix(vec3(.060, .105, .026), vec3(.12, .145, .045), n1.mul(.5).add(.5)); col.assign(mix(g, vec3(.17, .135, .075), U.leaf.oneMinus().mul(.55)).mul(t.g.mul(.6).add(.4)).mul(n2.mul(.3).add(1))); rough.assign(.95); })
-      .ElseIf(c.lessThan(4.5), () => { col.assign(vec3(.23, .222, .21).mul(lay(0, 2.4))); })
+      .ElseIf(c.lessThan(3.5), () => { const t = lay(6, 2.8), g = mix(vec3(.050, .100, .024), vec3(.092, .134, .038), n1.mul(.5).add(.5)); col.assign(mix(g, vec3(.17, .135, .075), U.leaf.oneMinus().mul(.55)).mul(t.g.mul(.6).add(.4)).mul(n2.mul(.22).add(1)).mul(n3.mul(.22).add(1))); const worn = smoothstep(.34, .62, mx_noise_float(P.xz.mul(.33)).add(n3.mul(.5))); col.assign(mix(col, vec3(.15, .115, .07).mul(t.g), worn.mul(.55))); rough.assign(.95); })
+      .ElseIf(c.lessThan(4.5), () => { col.assign(vec3(.165, .16, .152).mul(lay(0, 2.4))); })
       .ElseIf(c.lessThan(5.5), () => { col.assign(mix(vec3(.105, .15, .125), vec3(.13, .135, .14), smoothstep(-.3, .3, n3)).mul(lay(4, 3))); })
       .ElseIf(c.lessThan(6.5), () => { const w = smoothstep(-.75, .1, n2.add(mx_noise_float(P.xz.mul(5)).mul(.5))); col.assign(mix(vec3(.16), vec3(.66, .66, .64), w)); rough.assign(.6); k.assign(.2); })
       .ElseIf(c.lessThan(7.5), () => { col.assign(vec3(.62, .40, .06).mul(n2.mul(.2).add(1))); rough.assign(.6); k.assign(.2); })
@@ -30,6 +30,9 @@ export function groundMaterial(tex) {
       .ElseIf(c.lessThan(11.5), () => { col.assign(vec3(.05, .28, .36)); rough.assign(.08); k.assign(0); })
       .ElseIf(c.lessThan(12.5), () => { col.assign(vec3(.34, .10, .07)); })
       .ElseIf(c.lessThan(13.5), () => { col.assign(vec3(.018, .032, .026)); rough.assign(.07); k.assign(0); const w = vec2(mx_noise_float(P.xz.mul(1.3).add(U.time.mul(.6))), mx_noise_float(P.xz.mul(1.7).sub(U.time.mul(.5)))); bx.assign(vec3(w.mul(.05), 1)); k.assign(1); })
+      .ElseIf(c.greaterThan(17.5), () => { const t = lay(4, 2.7), w = P.x.mul(.52).sub(P.z.mul(.85)), band = mx_noise_float(vec3(w.mul(2.6), P.y.mul(5), w.mul(.3).add(P.x.mul(.2)))); col.assign(mix(vec3(.135, .125, .115), vec3(.30, .285, .26), band.mul(.5).add(.5).add(n2.mul(.25)).clamp(0, 1)).mul(t).mul(n1.mul(.2).add(1))); col.assign(mix(col, vec3(.10, .12, .045), smoothstep(.25, .6, n1.add(n2.mul(.3))).mul(.55))); rough.assign(.82); k.assign(1); })
+      .ElseIf(c.greaterThan(16.5), () => { col.assign(vec3(.46, .38, .27).mul(lay(4, 2)).mul(n2.mul(.12).add(1))); rough.assign(1); })
+      .ElseIf(c.greaterThan(15.5), () => { const t = lay(6, 1.3); col.assign(vec3(.075, .05, .034).mul(t).mul(n2.mul(.3).add(1))); rough.assign(1); k.assign(1); })
       .ElseIf(c.greaterThan(14.5), () => { col.assign(vec3(.30, .20, .125).mul(lay(4, 2.6)).mul(n1.mul(.15).add(1))); rough.assign(.95); })
       .Else(() => { col.assign(vec3(.20, .185, .165).mul(n1.mul(.3).add(1))); });
     const flat = smoothstep(.5, .9, n0.y), pud = smoothstep(.05, .35, n1.add(n2.mul(.25))).mul(U.wet).mul(flat);

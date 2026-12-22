@@ -4,7 +4,7 @@ import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
 from config import *
 TS, CELL = 512, 8
-CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt".split())}
+CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
 def Z(x, y):
     global _dem
@@ -139,6 +139,15 @@ def streets(b, box, m, rng):
                         z = s.interpolate(g); lamps.append((z.x + n[0] * f, z.y + n[1] * f, math.atan2(-n[1] * side, -n[0] * side)))
     return lamps, sig, graph
 
+def outcrop(m, p, zf):
+    """Schist outcrop: the mapped outline, domed and faulted. Outlines are real, heights are not surveyed."""
+    from scipy.spatial import Delaunay
+    e = p.boundary; x0, y0, x1, y1 = p.bounds; s = 1.3 if p.area < 1500 else 2.0; X, Y = np.meshgrid(np.arange(np.floor(x0 / s) * s, x1, s), np.arange(np.floor(y0 / s) * s, y1, s)); q = np.column_stack([X.ravel(), Y.ravel()]); q += np.sin(q[:, ::-1] * [12.9, 7.7]) * s * .3
+    q = q[shapely.contains_xy(p, q)]; q = q[shapely.distance(e, shapely.points(q)) > s * .35] if len(q) else q; b = np.concatenate([shapely.get_coordinates(shapely.segmentize(r, s)) for r in (p.exterior, *p.interiors)]); q = np.unique(np.round(np.concatenate([b, q]), 3), axis=0)
+    if len(q) < 4: return
+    t = Delaunay(q).simplices; t = t[shapely.contains_xy(p.buffer(.01), q[t].mean(1))]; a = q[t]; cr = (a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0]); t = t[np.abs(cr) > 1e-4]; t[cr[np.abs(cr) > 1e-4] < 0] = t[cr[np.abs(cr) > 1e-4] < 0][:, ::-1]
+    d = shapely.distance(e, shapely.points(q)); top = min(3.4, .9 + p.area ** .5 * .085); n = np.sin(q[:, 0] * .53 + 2 * np.sin(q[:, 1] * .31)) * np.sin(q[:, 1] * .47 + 1.3 * np.sin(q[:, 0] * .23)); ridge = np.abs(np.modf((q[:, 0] * .52 + q[:, 1] * .85) / 3.7)[0]) ; h = np.minimum(d * .75, top * (.62 + .3 * n)) * (.72 + .4 * ridge); m.add(np.column_stack([q, zf(q[:, 0], q[:, 1]) - .06 + np.where(d < .01, 0, np.maximum(h, .06))]), "rock", t)
+
 def tile(key):
     i, j = key; b = (i * TS, j * TS, (i + 1) * TS, (j + 1) * TS); box = shapely.box(*b); rng = np.random.default_rng(i * 1009 + j + 99999); m = Mesh()
     water = clip("water", box); pier = clip("pier", box); land = safe(shapely.union, safe(shapely.difference, box, water), pier); B = np.nonzero(S["bt"] == S["tid"].get(key, -1))[0]
@@ -147,11 +156,12 @@ def tile(key):
     road = safe(shapely.intersection, clip("road", box), land) if not land.is_empty else land
     left = safe(shapely.difference, land, road); parts = []
     lakes = clip("lake", box); left = safe(shapely.difference, left, lakes)
-    for k in ("pool", "track", "path", "court", "dirt", "grass"):
+    for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
     drape(m, road, "road", Z, cells, tree)
-    for k, g in parts + [("pier", pr), ("sidewalk", sw), ("plaza", left)]: drape(m, g, k, up, cells, tree)
+    for q in polys(parts[0][1]): outcrop(m, q, up)
+    for k, g in parts[1:] + [("pier", pr), ("sidewalk", sw), ("plaza", left)]: drape(m, g, k, up, cells, tree)
     inner = box.buffer(-.01)
     for p in polys(road):
         for r in (p.exterior, *p.interiors):
@@ -225,7 +235,9 @@ def setup():
         k = S["bspot"][0].query(g[i], predicate="intersects"); hi[i] = len(k) > 1 and np.median(lift[k]) > 4
     print("elevated roadbeds", hi.sum(), flush=True); reg("road", g[np.isin(c, ["350000", "350010"]) & ~hi]); reg("inter", g[c == "350010"]); reg("deck", g[(c == "350020") | hi])
     g, P = load("sidewalk"); reg("sidewalk", g)
-    g, P = load("parks"); c = np.array([p["sub_code"] for p in P]); land = np.isin(c, ["498000", "498500", "495000"]); PK = g[land]; paved = np.array([p.get("landuse") == "Triangle/Plaza" for p in P]); reg("grass", g[land & ~paved])
+    g, P = load("parks"); c = np.array([p["sub_code"] for p in P]); land = np.isin(c, ["498000", "498500", "495000"]); PK = g[land]; paved = np.array([p.get("landuse") == "Triangle/Plaza" for p in P]); OS = json.loads((RAW / "park_osm.json").read_text())
+    def areas(*K): return [q for k, t, a in OS if k in K for r in a for q in polys(shapely.make_valid(local(shapely.Polygon(r[0], [h for h in r[1:] if len(h) > 3]))))]
+    reg("grass", np.array([*g[land & ~paved], *areas("area:landuse=grass", "area:leisure=garden", "area:natural=scrub", "area:natural=shrubbery")], object)); reg("bed", areas("area:landuse=flowerbed")); reg("sand", areas("area:natural=sand", "area:natural=beach")); reg("rock", areas("area:natural=bare_rock"))
     reg("court", g[np.isin(c, ["491000", "491010", "491020", "491030", "491040", "491050", "491060", "491070"])]); reg("dirt", g[np.isin(c, ["490000", "490010", "490020"])]); reg("pool", g[c == "496000"]); reg("track", g[c == "497000"])
     g, P = load("hydro"); c = np.array([p["feat_code"] for p in P]); big = np.isin(c, ["2620", "2660"]); reg("water", g[big]); reg("lake", g[~big & (c != "2650")])
     g, P = load("hydrostruct"); reg("pier", g[np.array([p["feat_code"] == "2800" for p in P])])
@@ -241,7 +253,7 @@ def setup():
     GEN = [("Platanus", 0), ("Quercus", 1), ("Ulmus", 1), ("Ginkgo", 2), ("Pyrus", 2), ("Gleditsia", 3), ("Pinus", 4), ("Picea", 4), ("Acer", 0), ("Prunus", 2)]; Q = []
     for r in nd("treepoints"):
         c = r["location"]["coordinates"]; s = r.get("genusspecies") or ""; Q.append((c[0], c[1], min(60, float(r.get("dbh") or 6)), next((v for a, v in GEN if s.startswith(a)), 1)))
-    Q = np.array(Q); x, y = to_m.transform(Q[:, 0], Q[:, 1]); Q[:, 0], Q[:, 1] = x - OX, y - OY; S["trees"] = np.vstack([np.column_stack([Q, np.zeros(len(Q))]), park_trees(PK, Q[:, :2])])
+    Q = np.array(Q); x, y = to_m.transform(Q[:, 0], Q[:, 1]); Q[:, 0], Q[:, 1] = x - OX, y - OY; lt = local(shapely.points(np.array([a for k, t, a in OS if k == "natural=tree"]))); lt = shapely.get_coordinates(lt); S["trees"] = np.vstack([np.column_stack([lt, np.full(len(lt), 14.0), np.arange(len(lt)) % 3, np.full(len(lt), 9.0) + np.arange(len(lt)) * 7 % 5]), np.column_stack([Q, np.zeros(len(Q))]), park_trees(PK, Q[:, :2])])
     A = json.loads((WORK / "buildings.json").read_text()); ti = np.array([(int(a["x"] // TS), int(a["n"] // TS)) for a in A]); keys = sorted(set(map(tuple, ti.tolist()))); S["tid"] = {k: n for n, k in enumerate(keys)}; S["bt"] = np.array([S["tid"][tuple(k)] for k in ti.tolist()])
     return keys
 def init(p):
