@@ -22,6 +22,6 @@ export const mirrored = (P, N, R, px) => {
       sky.assign(mix(wall.mul(day.mul(.97).add(.03)).add(mix(vec3(1, .66, .36), vec3(.9, .95, 1), rnd(floor(q.xz.div(40)))).mul(lamp)), sky, smoothstep(300, 2600, t).mul(.55)));
     });
     // real panes are never perfectly flat: half of what they show is a soft blur of city below and sky above
-    const cityC = vec3(.40, .39, .38).mul(U.horizon.mul(.55).add(U.sunCol.mul(.22))).mul(U.night.oneMinus()).add(vec3(.030, .024, .018).mul(U.night)); return mix(sky, mix(cityC, clear, smoothstep(-.12, .42, R.y)), .55);
+    const cityC = vec3(.245, .235, .22).mul(U.horizon.mul(.55).add(U.sunCol.mul(.22))).mul(U.night.oneMinus()).add(vec3(.030, .024, .018).mul(U.night)); return mix(sky, mix(cityC, clear, smoothstep(-.12, .42, R.y)), .55);
   })();
 };

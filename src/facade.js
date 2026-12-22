@@ -22,6 +22,8 @@ const h1 = Fn(([p]) => { const q = fract(p.xyx.mul(vec3(.1031, .1030, .0973))).t
 const ip = (t, a, b) => floor(t).mul(b.sub(a)).add(clamp(fract(t).sub(a), 0, b.sub(a)));
 export const pulse = (t, a, b, w) => ip(t.add(w.mul(.5)), a, b).sub(ip(t.sub(w.mul(.5)), a, b)).div(w);
 
+// Slow random patches (0..1, mean .5) on groups of panes, at whatever size still shows: blinds, tenants and crooked panes make real glass walls mottled from any distance
+const patches = (x, y, w, seed) => { const l = max(w.mul(1.5), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }; return mix(at(a), at(a.add(1)), f); };
 export function buildingTable(buf) { // 3 RGBA32F texels per building
   const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
@@ -56,12 +58,15 @@ export function facadeMaterial(tex, table) {
       const fh = select(floors.greaterThan(1.5), H.sub(h1f).div(max(floors.sub(1), 1)), H), bw0 = pick(S.bay, style).mul(mix(.9, 1.12, hash(seed.mul(57.1)))), n = max(floor(W.div(bw0).add(.35)), 1), bw = W.div(n), slim = W.lessThan(1.3);
       const fy = y.sub(h1f).div(fh), low = y.lessThan(h1f), bx = u.div(bw);
       const glassy = style.equal(4).or(style.equal(7)), isBlind = P.y.lessThan(blind).or(blind.greaterThan(-20).and(floors.lessThan(13)).and(h1(vec2(floor(bx).add(3), seed.mul(613))).greaterThan(.4))).and(glassy.not()).or(slim).or(y.lessThan(-.2));
-      const hw = pick(S.half, style).mul(mix(.92, 1.08, hash(seed.mul(13.7)))), sill = pick(S.sill, style), head = pick(S.head, style), deep = pick(S.deep, style);
+      // Few glass towers are glass only: many of the 1955-90 ones have stone or metal piers, or bands of windows between solid strips. 1/2: pale/dark piers, 3/4: pale/dark bands, 0: all glass. Well-known towers get their real finish (build_looks.py), the rest one by age
+      const fin = C.y.sub(110).round(), known = fin.greaterThan(-.5), kh = hash(seed.mul(263.7)), old = year.lessThan(1990), kd = select(glassy, select(known, floor(fin.div(5)), select(old, select(kh.lessThan(.26), 1, select(kh.lessThan(.42), 2, select(kh.lessThan(.58), 3, select(kh.lessThan(.68), 4, 0)))), select(kh.lessThan(.09), 1, select(kh.lessThan(.15), 2, select(kh.lessThan(.25), 3, 0))))), 0).toVar(), piers = kd.greaterThan(.5).and(kd.lessThan(2.5)), bands = kd.greaterThan(2.5), solidK = kd.greaterThan(.5), paleK = kd.equal(1).or(kd.equal(3));
+      const hw = select(piers, mix(.27, .35, hash(seed.mul(13.7))), pick(S.half, style).mul(mix(.92, 1.08, hash(seed.mul(13.7))))), sill = select(bands, mix(.34, .44, tone), pick(S.sill, style)), head = pick(S.head, style), deep = pick(S.deep, style);
       const wx = clamp(fwidth(bx), 1e-4, 4), wy = clamp(fwidth(fy), 1e-4, 4), near = smoothstep(.5, .16, max(wx, wy));
       const store = retail.greaterThan(.5).and(low), a0 = select(store, float(.5).sub(.46), float(.5).sub(hw)), a1 = a0.oneMinus(), b0 = select(low, select(store, float(.12), float(.28)), sill), b1 = select(low, select(store, float(.78), float(.80)), head), gy = select(low, y.div(h1f), fy);
       const deco = style.equal(6).and(hash(seed.mul(23.9)).greaterThan(.35)).or(style.equal(11));
       const topGap = smoothstep(wt.sub(.9), wt.sub(1.0), P.y), top = wt.sub(P.y);
-      const cov = pulse(bx, a0, a1, wx).mul(pulse(gy, b0, b1, select(low, clamp(fwidth(y.div(h1f)), 1e-4, 4), wy))).mul(topGap).mul(select(isBlind, 0, 1)).toVar();
+      const machF = mix(17, 31, hash(seed.mul(97.3))).floor(), louv = select(glassy.and(floors.greaterThan(26)).and(low.not()).and(hash(seed.mul(151.3)).lessThan(.5)), pulse(fy.div(machF).add(hash(seed.mul(19.1))), float(0), float(1).div(machF), wy.div(machF)), 0); // a machinery floor with dark louvres every dozen or two storeys
+      const cov = pulse(bx, a0, a1, wx).mul(pulse(gy, b0, b1, select(low, clamp(fwidth(y.div(h1f)), 1e-4, 4), wy))).mul(topGap).mul(select(isBlind, 0, 1)).mul(louv.oneMinus()).toVar();
       // masonry
       const muv = vec2(u, P.y).div(select(layer.lessThan(1.5), 2.1, 3.4)), md = texture(tex.facadediff, muv).depth(int(layer)).rgb.mul(2), arm = texture(tex.facadearm, muv).depth(int(layer)), mn = texture(tex.facadenor, muv).depth(int(layer)).xyz.mul(2).sub(1);
       const big = mx_noise_float(vec2(u.mul(.11).add(seed.mul(100)), P.y.mul(.05))), streak = mx_noise_float(vec2(u.mul(1.7).add(seed.mul(50)), P.y.mul(.07)));
@@ -101,22 +106,22 @@ export function facadeMaterial(tex, table) {
       const warm = select(store, mix(vec3(1, .70, .42), vec3(1, .93, .84), fract(shopH.mul(7.3))), select(office, mix(vec3(1, .70, .40), vec3(.90, .97, 1), clamp(bT.mul(1.15).add(r1.sub(.5).mul(.35)).sub(.1), 0, 1)), select(r1.greaterThan(.92), vec3(.55, .72, 1), mix(vec3(1, .46, .16), vec3(1, .74, .46), r1)))), br = select(office, mix(.25, 1.45, floorLit.mul(floorLit)).mul(mix(.75, 1.2, r2)), mix(.12, 1.5, r2.mul(r2))), lamp = lit.mul(U.night).mul(select(store, mix(.55, 1.7, fract(shopH.mul(13.7))), br)).add(select(store, .55, 0).mul(U.night.oneMinus()));
       const avgLit = mix(litP.mul(.52).mul(sparkle(floor(bx), floor(fy), max(wx, wy), seed)), lit.mul(br).mul(.80), smoothstep(1.3, .5, max(wx, wy))).mul(U.night);
       const glow = mix(warm.mul(avgLit), inside.mul(warm).mul(lamp).mul(1.45), near);
-      const gh = hash(seed.mul(149.3)), tintA = select(gh.lessThan(.30), vec3(.066, .076, .084), select(gh.lessThan(.52), vec3(.052, .078, .094), select(gh.lessThan(.70), vec3(.056, .080, .076), select(gh.lessThan(.93), vec3(.088, .094, .098), vec3(.070, .062, .054))))); // gray, blue, green, silver, bronze
-      const gtint = mix(vec3(.034, .038, .041), tintA, select(glassy, 1, 0));
+      const gt = fin.mod(5), gh = select(known, select(gt.lessThan(.5), .1, select(gt.lessThan(1.5), .4, select(gt.lessThan(2.5), .6, select(gt.lessThan(3.5), .8, .99)))), select(old, hash(seed.mul(149.3)).mul(1.14), hash(seed.mul(149.3)))), tintA = select(gh.lessThan(.30), vec3(.066, .076, .084), select(gh.lessThan(.52), vec3(.050, .068, .082), select(gh.lessThan(.66), vec3(.056, .072, .067), select(gh.lessThan(.93), vec3(.088, .094, .098), vec3(.070, .062, .054))))); // gray, blue, green, silver, bronze
+      const spots = patches(floor(bx), floor(fy), max(wx, wy), seed).mul(.6).add(patches(floor(bx.div(3)), floor(fy.div(5)), max(wx.div(3), wy.div(5)), seed.add(3)).mul(.4)); const gtint = mix(vec3(.034, .038, .041), tintA, select(glassy, 1, 0));
       // coated glass mirrors sky and sunlit city: brighter toward the top, uneven across the face. Same term near and far, so nothing shifts with distance
-      const mir = select(glassy, .10, .18).mul(mix(.55, 1.25, smoothstep(0, 160, y))).mul(big.mul(.12).add(1)).mul(mix(.38, .72, hash(seed.mul(71.9)))), mirC = mix(tintA.mul(1.5), vec3(.135, .150, .165), .5).mul(mir);
+      const mir = select(glassy, .10, .18).mul(mix(.55, 1.25, smoothstep(0, 160, y))).mul(big.mul(.12).add(1)).mul(mix(.30, .62, hash(seed.mul(71.9)))).mul(mix(1, mix(.45, 1.55, spots), select(glassy, 1, 0))), mirC = mix(tintA.mul(1.5), vec3(.135, .150, .165), .5).mul(mir);
       const gcol = mix(vec3(.36, .34, .31).mul(select(glassy, .27, .20)).mul(mix(vec3(1), tintA.div(dot(tintA, vec3(.333))).pow(vec3(1.5)), select(glassy, 1, 0))), inside.mul(select(glassy, .30, .20)), near).add(gtint.mul(select(glassy, 1.0, .5))).add(mirC), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
       const jamb = wall.mul(.42), win = mix(jamb, mix(gcol, frameC, frame), glassK), gk = cov.mul(glassK).mul(frame.oneMinus());
       // spandrels on curtain walls
-      const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(1.5).add(mirC.mul(1.5)), frameC.mul(mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), 1.3)), .40); wall.assign(mix(wall, spC, sp.mul(topGap)));
+      const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(1.5).add(mirC.mul(1.5)), frameC.mul(mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), 1.3)), .40); const pc = select(paleK, mix(vec3(.43, .40, .345), vec3(.33, .34, .35), step(.55, hash(seed.mul(8.8)))), mix(vec3(.052, .046, .040), vec3(.095, .078, .062), hash(seed.mul(8.8)))).mul(big.mul(.14).add(1)).mul(streak.mul(.08).add(1)), pierC = mix(pc, mix(gtint.mul(1.2), pc, .35), select(piers, pulse(bx, a0, a1, wx), 0)); wall.assign(mix(wall, mix(select(solidK, pierC, spC), mix(pc.mul(.5).add(vec3(.05, .051, .053)), vec3(.035), pulse(fy.mul(11), float(0), float(.45), wy.mul(11))), louv.mul(.72)), sp.mul(topGap)));
       const ao = mix(1, .72, smoothstep(3, 0, y)).mul(mix(1, arm.x, .6));
-      col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, .28, sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
+      col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, select(solidK, .62, .28), sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
       cvP.assign(cov.mul(glassK)); emi.assign(glow.mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near)));
       const wob = vec3(h1(cell.add(3.1)).sub(.5), h1(cell.add(9.4)).sub(.5), 0).mul(.012), bump = mn.xy.mul(near).mul(cov.oneMinus()).mul(.7);
       nor.assign(normalize(N.add(T.mul(mix(bump.x, wob.x, gk))).add(vec3(0, 1, 0).mul(mix(bump.y, wob.y, gk)))));
       // curtain walls reflect; F is the coating's reflectance, stronger at a glancing angle
-      If(glassy.and(isBlind.not()).and(C.y.sub(100).lessThan(.5).or(C.y.sub(100).greaterThan(2.5))).and(back.not()), () => { const Rn = normalize(nor), R = V.negate().add(Rn.mul(dot(V, Rn).mul(2))), F0 = mix(.10, .21, hash(seed.mul(71.9))), F = F0.add(float(1).sub(F0).mul(float(1).sub(max(dot(V, Rn), 0)).pow(5))); const g0 = mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), .75);
-        const body = mix(float(.16), mix(float(1), oneM(frame), near), cov.mul(glassK)).mul(topGap).mul(select(low, .6, 1)); emi.addAssign(mirrored(P, N, normalize(R), max(fwidth(u), fwidth(y))).mul(g0).mul(F).mul(body)); });
+      If(glassy.and(isBlind.not()).and(C.y.sub(100).lessThan(.5).or(C.y.sub(100).greaterThan(2.5))).and(back.not()), () => { const Rn = normalize(nor), R = V.negate().add(Rn.mul(dot(V, Rn).mul(2))), F0 = mix(.12, .24, hash(seed.mul(71.9))), F = F0.add(float(1).sub(F0).mul(float(1).sub(max(dot(V, Rn), 0)).pow(5))); const g0 = mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), .6);
+        const body = mix(select(solidK, .02, float(.16).mul(louv.oneMinus())), mix(float(1), oneM(frame), near), cov.mul(glassK)).mul(mix(.42, 1.42, spots)).mul(topGap).mul(select(low, .6, 1)); emi.addAssign(mirrored(P, N, normalize(R), max(fwidth(u), fwidth(y))).mul(g0).mul(F).mul(body)); });
       // shop fascia: a coloured sign band above each storefront
       const sb0 = float(.80), sb1 = float(.95), shop = floor(bx.div(3)), sh0 = h1(vec2(shop.add(seed.mul(661)), 7)), sh1 = h1(vec2(shop.add(seed.mul(661)), 19)), gyl = y.div(h1f), px_ = dFdx(vec2(u, y)), py_ = dFdy(vec2(u, y));
       If(store.and(isBlind.not()).and(gyl.greaterThan(sb0)).and(gyl.lessThan(sb1)).and(sh0.greaterThan(.25)), () => {
@@ -142,8 +147,8 @@ export function facadeMaterial(tex, table) {
         col.assign(mix(vec3(.60, .61, .62), vec3(.05, .06, .07), glassy2.mul(.85))); metal.assign(mix(.70, 0, glassy2)); rough.assign(mix(.42, .12, glassy2)); nor.assign(normalize(No.add(LT.mul(w.mul(mix(.42, .1, glassy2))))));
       });
       If(look.greaterThan(3.5).and(look.lessThan(4.5)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.74, .69, .58).mul(lum.mul(.5).add(.72)), smoothstep(.10, .22, lum))); });
-      const cu = select(look.greaterThan(4.5), smoothstep(221, 223, ly), select(look.greaterThan(3.5), smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
-      col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()).add(col.mul(U.night).mul(select(look.greaterThan(4.5), smoothstep(190, 235, ly).mul(1.1), select(look.greaterThan(3.5), smoothstep(110, 215, ly).mul(.95), 0))).mul(vec3(1, .88, .68)))); // floodlit crowns
+      const five = look.greaterThan(4.5).and(look.lessThan(5.5)), four = look.greaterThan(3.5).and(look.lessThan(4.5)); const cu = select(five, smoothstep(221, 223, ly), select(four, smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
+      col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()).add(col.mul(U.night).mul(select(five, smoothstep(190, 235, ly).mul(1.1), select(four, smoothstep(110, 215, ly).mul(.95), 0))).mul(vec3(1, .88, .68)))); // floodlit crowns
     });
     col.assign(mix(col, vec3(1, .50, .10), chosen.mul(.6))); emi.addAssign(vec3(1, .46, .10).mul(chosen).mul(mix(float(.16), .05, U.night)));
     return vec4(col, 1);

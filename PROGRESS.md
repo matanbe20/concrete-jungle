@@ -109,7 +109,8 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Empire State Building modelled by hand (`src/empire.js`, `tests/test_empire.mjs`): setbacks from cross-sections of the city's 3D survey, window bays with steel mullions, Fifth Avenue entrance, winged mast, antenna in tiers; tower lights follow the date (white on ordinary nights, traditional colours on some holidays).
 - New York Public Library modelled by hand (`src/library.js`, `pipeline/library.py`, `tests/test_library.mjs`): portico with name, statues and lanterns, wings, Bryant Park side, fountains, walkable terrace and steps, sculpted lions (`src/sculpt.js`).
 - Washington Square: the arch modelled by hand at its published size and walkable underneath, fountain with steps and jets, paving everywhere that is not a mapped lawn (`src/washington.js`, `pipeline/washington.py`, `tests/test_washington.mjs`).
-- Next, as requested: Brooklyn, Manhattan and George Washington Bridges; Chinatown and Koreatown; distant glass towers that look like flat pale blue boxes (and One Vanderbilt, which looks like tan stone); Trump Tower, Billionaires' Row and Macy's at Herald Square.
+- Glass towers no longer turn into flat pale blue boxes from afar: walls with stone or metal piers and bands besides all-glass ones, mottled panes, machinery floors; 36 well-known towers have their real finish (`pipeline/build_looks.py`), One Vanderbilt among them.
+- Next, as requested: Brooklyn, Manhattan and George Washington Bridges; Chinatown and Koreatown; Trump Tower, Billionaires' Row and Macy's at Herald Square.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
 
 ## Still open

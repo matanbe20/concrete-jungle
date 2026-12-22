@@ -58,6 +58,7 @@ City data is provided by the City of New York without warranty; this project is 
 - Empire State Building: massing follows the city's 3D survey. Window bays, ornament, the entrance and the antenna's equipment are proportioned from photographs. Night colours follow a fixed list of traditional dates, not the building's actual lighting calendar.
 - New York Public Library: outline, terrace and roof heights are surveyed; the number of steps is counted from photographs, and statues, lions, ornament and banners are approximations.
 - Washington Square Arch: built to its published size (73.5 ft high); the city's survey, which records it as one solid block, reads 20.5 m. Its carving is an approximation. The fountain's outline is mapped; its steps, piers and jets are judged from photographs.
+- Glass towers: 36 well-known ones have their real kind of wall (glass, stone or metal piers, bands) and glass colour. No open data gives this for the others, so theirs is picked by age.
 - Weather is a look, not a forecast: "New York now" sets the real time and date, not the current weather. Reflections in wet streets only show things that are on screen.
 - Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
 - Park rocks have their mapped outline but an estimated height. Some shrubs and flowers are filled in by rule inside mapped beds.
