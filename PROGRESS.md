@@ -39,19 +39,30 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Fixed: glass towers turned solid navy at a distance, and buildings outside Manhattan had black roofs (division by zero). Glass now has silver, gray, blue, green and bronze tints and the same reflection term near and far.
 
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
-| View | fps | median ms | 99 % ms | draw calls | M triangles |
+| View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|
-| Top of the Rock | 129 | 7.6 | 9.1 | 999 | 22.0 |
-| Fifth Avenue (36th) | 113 | 8.9 | 9.7 | 964 | 26.1 |
-| Times Square, night | 102 | 9.7 | 12.8 | 1103 | 28.9 |
-| Central Park | 102 | 9.7 | 10.5 | 1226 | 25.5 |
-| Brooklyn Bridge | 127 | 7.8 | 8.8 | 552 | 10.8 |
+| Top of the Rock | 129 | 309 | 3.2 | 999 -> 622 | 22.0 -> 13.2 |
+| Fifth Avenue (36th) | 113 | 290 | 3.4 | 964 -> 647 | 26.1 -> 15.7 |
+| Times Square, night | 102 | 270 | 3.6 | 1103 -> 735 | 28.9 -> 16.5 |
+| Central Park | 102 | 233 | 4.3 | 1226 -> 739 | 25.5 -> 17.1 |
+| Brooklyn Bridge | 127 | 400 | 2.5 | 552 -> 452 | 10.8 -> 7.2 |
 
-About 40 % slower than the Midtown-only build. **A mid-range card would probably miss 60 fps at 1440p; not measured.** Draw calls and shadow passes are the first things to cut.
+(Central Park and Brooklyn fps are computed from the median frame time.)
+
+- Main cause: tree, car and people buffers were marked `DynamicDrawUsage`, and three.js uploads such buffers whole in every pass of every frame. 21.5 MB per frame -> 0.75 MB.
+- Far Manhattan, the other boroughs and the far ground are merged into large blocks; pieces under a loaded tile are hidden with a lookup texture.
+- Distant trees, water tanks and rooftop units have low-triangle versions.
+- The frame is still limited by the processor (draw submission), not the graphics card. **Mid-range hardware has not been measured**, so the 60 fps target is likely but unproven.
+- `tools/cost.mjs` and `tools/profile.mjs` show where frame time goes.
 
 ## Still open
 - Requested: St. Patrick's Cathedral modelled properly (twin openwork spires, buttresses, tracery windows, pale marble); it is a plain block now
+- Requested: more realistic people (body shapes, clothing, faces, varied poses and groups instead of capsule figures)
+- Requested: more realistic cars (real proportions, glass, reflections, wheels, lights; proper taxis, buses, vans and trucks)
+- Requested: better night lighting (light pools, headlights on the road, wet reflections, varied window light, lit crowns and bridges)
+- Requested: redo the Times Square billboards, which look bad: varied sizes and shapes at real positions, framed screens, photographic-style and moving content, no cropped or repeated text. Brands stay fictional
 - Requested: street signs at intersections showing the actual street and avenue names
+- Requested: One World Trade Center should be bluish mirror glass that reflects the sky, as in the DUMBO reference photo; it is nearly black now
 - Downtown towers with their real materials (40 Wall Street's green roof, 8 Spruce Street's rippled steel, Woolworth Building)
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds

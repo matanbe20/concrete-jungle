@@ -1,3 +1,4 @@
+import { upload } from './pools.js';
 // Cars on the real street graph: legal directions, real lane counts, queues at red lights.
 import * as THREE from 'three/webgpu'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { normalWorld, attribute, varying, vec2, vec3, hash, instanceIndex, select, float, mix, smoothstep, normalView } from 'three/tsl'; import { U } from './env.js'; import { lampLight, skyVis } from './sky_occ.js'; import { tsGlow } from './ground.js';
 const PAINT = [[.02, .02, .022], [.45, .45, .46], [.22, .23, .24], [.68, .68, .67], [.04, .055, .11], [.20, .02, .02], [.08, .08, .09]];
@@ -11,7 +12,7 @@ export class Traffic {
     m.emissiveNode = parked ? nightLit : select(is(3), vec3(1, .93, .8).mul(U.night.mul(14).add(.3)), select(is(4), vec3(1, .03, .02).mul(U.night.mul(5).add(.05)), select(is(6), vec3(1, .8, .45).mul(U.night.mul(3)), nightLit))); return m; };
     const m = make(varying(attribute('icol', 'vec3'), 'cc')), ph = varying(attribute('idat', 'vec4').x, 'ph').mul(6.999).floor(), park = make(PAINT.reduceRight((n, p, i) => n ? select(ph.lessThan(i + .5), vec3(...p), n) : vec3(...p), null), 1);
     const geo = KIND.map(k => [vehicle(k, 0), vehicle(k, 1)]); this.len = geo.map(g => g[0].userData.L);
-    this.M = geo.flatMap((G, k) => G.map((g, lo) => { const n = Math.max(max, 1001); g = g.clone(); g.setAttribute('icol', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); const x = new THREE.InstancedMesh(g, m, n); x.count = 0; x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.name = 'car' + k + lo; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(x); return x; }));
+    this.M = geo.flatMap((G, k) => G.map((g, lo) => { const n = Math.max(max, 1001); g = g.clone(); g.setAttribute('icol', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); const x = new THREE.InstancedMesh(g, m, n); x.count = 0; x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.name = 'car' + k + lo; scene.add(x); return x; }));
     for (let k = 0; k < 4; k++) if (k !== 2) pools.def('parked' + k, [{ name: 'pk' + k, geo: geo[k][0], mat: park, far: 55, shadow: 1 }, { name: 'pl' + k, geo: geo[k][1], mat: park, far: 190, shadow: 1, cap: 1500 }, { name: 'pb' + k, geo: vehicle(KIND[k], 2), mat: park, far: 750, shadow: 0, cap: 4000 }]);
     tiles.hooks.push((t, h, o, grp) => { const ids = []; h.graph.forEach((s, i) => { if (s.t !== '1' && s.t !== '2') return; for (const f of s.d === 'TW' ? [1, -1] : [s.d === 'FT' ? 1 : -1]) this.seg(t.key + ':' + i + ':' + f, s, f, ids, tiles); }); 
       // parked cars along the real curbs of streets the city lists with parking lanes
@@ -37,6 +38,6 @@ export class Traffic {
     for (const c of this.cars) { let x, z, dx, dz; if (c.t != null) { const { A, B, t } = c, k = c.tl * .45, a = [A[0] + A[2] * k, A[1] + A[3] * k], b = [B[0] - B[2] * k, B[1] - B[3] * k], u = 1 - t, f = i => u * u * u * A[i] + 3 * u * u * t * a[i] + 3 * u * t * t * b[i] + t * t * t * B[i], e = i => 3 * u * u * (a[i] - A[i]) + 6 * u * t * (b[i] - a[i]) + 3 * t * t * (B[i] - b[i]); x = f(0); z = f(1); dx = e(0); dz = e(1); const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; } else[x, z, dx, dz] = this.at(c.g, c.d, c.g.off(c.l));
       if (c.y == null || Math.hypot(x - c.px, z - c.pz) > 3) { const L = this.len[c.k] / 2, yf = gy(x + dx * L, z + dz * L), yb = gy(x - dx * L, z - dz * L); c.y1 = (yf + yb) / 2; c.sl = Math.atan2(yf - yb, 2 * L); if (c.y == null) c.y = c.y1; c.px = x; c.pz = z; } c.y += (c.y1 - c.y) * Math.min(1, dt * 5); c.x = x; c.z = z;
       const k = c.k * 2 + (Math.hypot(x - cam.x, z - cam.z, c.y - cam.y) > 70 ? 1 : 0), i = n[k]++ * 16, e = E[k], s = Math.sin(c.sl), q = Math.cos(c.sl); e[i] = dx * q; e[i + 1] = s; e[i + 2] = dz * q; e[i + 3] = 0; e[i + 4] = -dx * s; e[i + 5] = q; e[i + 6] = -dz * s; e[i + 7] = 0; e[i + 8] = -dz; e[i + 9] = 0; e[i + 10] = dx; e[i + 11] = 0; e[i + 12] = x; e[i + 13] = c.y; e[i + 14] = z; e[i + 15] = 1; C[k].set(c.c, i / 16 * 3); }
-    this.M.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.icol.needsUpdate = true; });
+    this.M.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; upload(n[k], m.instanceMatrix, m.geometry.attributes.icol); });
   }
 }

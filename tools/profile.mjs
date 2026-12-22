@@ -1,0 +1,9 @@
+// node tools/profile.mjs view : which functions the frame's processor time goes to (self time, ms per frame)
+import { chromium } from 'playwright'; const view = process.argv[2] || 'dumbo';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=d3d11', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 2560, height: 1440 } });
+await p.goto('http://localhost:5178/?pr=1&v=' + view); await p.waitForFunction(() => globalThis.app?.ready, null, { timeout: 60000 }); await p.waitForTimeout(2500);
+const c = await p.context().newCDPSession(p); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await p.evaluate(() => { globalThis.NF = 0; app.tick = () => NF++; }); await c.send('Profiler.start'); await p.waitForTimeout(4000); const { profile } = await c.send('Profiler.stop'); const n = await p.evaluate(() => NF);
+const self = new Map(), total = new Map(), N = new Map(profile.nodes.map(x => [x.id, x])), par = new Map(); for (const x of profile.nodes) for (const k of x.children || []) par.set(k, x.id);
+const name = x => (x.callFrame.functionName || '(anon)') + ' ' + x.callFrame.url.split('/').pop().split('?')[0] + ':' + x.callFrame.lineNumber;
+profile.samples.forEach((id, i) => { const d = profile.timeDeltas[i] / 1000; self.set(name(N.get(id)), (self.get(name(N.get(id))) || 0) + d); const seen = new Set(); for (let k = id; k; k = par.get(k)) { const m = name(N.get(k)); if (!seen.has(m)) { seen.add(m); total.set(m, (total.get(m) || 0) + d); } } });
+const top = (M, k) => [...M].sort((a, b) => b[1] - a[1]).slice(0, k).map(([m, v]) => (v / n).toFixed(3) + '  ' + m).join('\n'); console.log('frames', n, '\nSELF\n' + top(self, 28) + '\nTOTAL\n' + top(total, 45)); await b.close();
