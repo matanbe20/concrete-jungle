@@ -1,4 +1,4 @@
-// Vehicle bodies lofted from side profiles; kinds: 0 paint 1 glass 2 tyre 3 head 4 tail 5 trim 6 taxi sign 7 hub 8 plate
+// Vehicle bodies lofted from side profiles; kinds: 0 paint 1 glass 2 tyre 3 head 4 tail 5 trim 6 taxi sign 7 hub 8 plate 9 lit bus window
 import * as THREE from 'three/webgpu'; import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 const lerpT = (T, x) => { let i = 1; while (i < T.length - 1 && T[i][0] < x) i++; const [a, b] = [T[i - 1], T[i]], t = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; };
 const S = { // belt line, cabin: rear glass foot/top, windshield top/foot (x is -0.5 rear .. 0.5 front, heights in m)
@@ -26,6 +26,6 @@ export function vehicle(type, lod) {
 function bus(lod) {
   const P = [], add = (g, k) => { const x = g.index ? g.toNonIndexed() : g; x.deleteAttribute('uv'); x.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count).fill(k), 1)); P.push(x); }, bx = (l, h, w, x, y, z, k) => add(new THREE.BoxGeometry(l, h, w).translate(x, y, z), k), L = 12.2, W = 2.55, H = 3.05;
   const sh = new THREE.Shape([[-6, .36], [6, .36], [6.02, 1.3], [5.9, H - .1], [5.7, H], [-5.8, H], [-6, H - .15]].map(p => new THREE.Vector2(...p))); add(new THREE.ExtrudeGeometry(sh, { depth: W - .16, bevelEnabled: true, bevelSize: .06, bevelThickness: .08, bevelSegments: lod ? 1 : 2 }).translate(0, 0, -(W - .16) / 2), 0);
-  for (let i = 0; i < 7; i++) for (const z of [1, -1]) bx(1.42, 1.0, .03, -5 + i * 1.55, 1.95, z * (W / 2 + .005), 1); bx(.04, 1.5, W - .35, 6.03, 1.95, 0, 1); bx(.05, .28, 1.5, 5.99, 2.82, 0, 6); bx(L - .6, .22, W + .02, 0, 1.12, 0, 5);
+  for (let i = 0; i < 7; i++) for (const z of [1, -1]) bx(1.42, 1.0, .03, -5 + i * 1.55, 1.95, z * (W / 2 + .005), 9); bx(.04, 1.5, W - .35, 6.03, 1.95, 0, 1); bx(.05, .28, 1.5, 5.99, 2.82, 0, 6); bx(L - .6, .22, W + .02, 0, 1.12, 0, 5);
   for (const x of [3.7, -2.9]) for (const z of [1, -1]) add(new THREE.CylinderGeometry(.49, .49, .28, lod ? 10 : 18).rotateX(Math.PI / 2).translate(x, .49, z * (W / 2 - .11)), 2); for (const z of [1, -1]) { bx(.06, .18, .36, 6.08, .85, z * .95, 3); bx(.05, .3, .22, -6.08, 1.0, z * 1.05, 4); } const g = mergeGeometries(P); g.computeBoundingSphere(); g.userData.L = L; return g;
 }

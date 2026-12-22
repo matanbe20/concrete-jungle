@@ -26,6 +26,8 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
   const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
+// Lit windows smaller than a pixel: random brightness on ever coarser groups of windows, average 1, so distant towers glitter instead of turning into flat blocks
+export const sparkle = (x, y, w, seed) => { const l = max(w.mul(2.2), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }, r = mix(at(a), at(a.add(1)), f); return r.pow(4).mul(5.5); };
 export function facadeMaterial(tex, table) {
   const shops = shopSigns();
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
@@ -91,10 +93,10 @@ export function facadeMaterial(tex, table) {
       const blindDown = step(hash(seed.mul(3.3)).mul(.3).add(.45), r2), drop = mix(.25, .95, r0), shade = blindDown.mul(smoothstep(drop.oneMinus().sub(.01), drop.oneMinus(), qy)).mul(select(store, 0, 1)).mul(near);
       const inside = mix(room, vec3(.62, .58, .50), shade);
       // lights: share of lit rooms depends on use and hour
-      const office = use.greaterThan(1.5), hr = U.hour, late = smoothstep(22, 25.5, select(hr.lessThan(8), hr.add(24), hr)), litP = select(store, float(.92), select(office, mix(.52, .16, late), mix(.50, .09, late))), floorLit = h1(vec2(cell.y, seed.mul(331))), lit = step(select(office, mix(r0, floorLit, .55), r0), litP);
-      const warm = select(store, mix(vec3(1, .78, .55), vec3(1, .92, .80), r2), mix(vec3(1, .50, .19), mix(vec3(1, .68, .37), vec3(.86, .90, 1), r2.mul(select(office, 1, .35))), r1)), lamp = lit.mul(U.night).mul(mix(.35, 1.25, r2)).mul(select(store, 2.2, 1)).add(select(store, .55, 0).mul(U.night.oneMinus()));
-      const avgLit = mix(litP.mul(.62).mul(.55), lit.mul(mix(.35, 1.25, r2)).mul(.45), smoothstep(1.6, .5, max(wx, wy))).mul(U.night);
-      const glow = mix(warm.mul(avgLit), inside.mul(warm).mul(lamp).mul(1.05), near);
+      const office = use.greaterThan(1.5), bH = hash(seed.mul(41.3)), bT = hash(seed.mul(87.9)), shopH = h1(vec2(floor(bx.div(3)).add(seed.mul(661)), 53)), hr = U.hour, late = smoothstep(22, 25.5, select(hr.lessThan(8), hr.add(24), hr)), litP = select(store, select(shopH.greaterThan(.14), 1, 0), select(office, mix(.50, .17, late).mul(bH.mul(bH).mul(1.35).add(.30)), mix(.40, .09, late).mul(bH.mul(.8).add(.55)))), floorLit = h1(vec2(cell.y, seed.mul(331))), lit = step(select(office, mix(r0, floorLit, .55), r0), litP);
+      const warm = select(store, mix(vec3(1, .70, .42), vec3(1, .93, .84), fract(shopH.mul(7.3))), select(office, mix(vec3(1, .70, .40), vec3(.90, .97, 1), clamp(bT.mul(1.15).add(r1.sub(.5).mul(.35)).sub(.1), 0, 1)), select(r1.greaterThan(.92), vec3(.55, .72, 1), mix(vec3(1, .46, .16), vec3(1, .74, .46), r1)))), br = select(office, mix(.25, 1.45, floorLit.mul(floorLit)).mul(mix(.75, 1.2, r2)), mix(.12, 1.5, r2.mul(r2))), lamp = lit.mul(U.night).mul(select(store, mix(.55, 1.7, fract(shopH.mul(13.7))), br)).add(select(store, .55, 0).mul(U.night.oneMinus()));
+      const avgLit = mix(litP.mul(.52).mul(sparkle(floor(bx), floor(fy), max(wx, wy), seed)), lit.mul(br).mul(.80), smoothstep(1.3, .5, max(wx, wy))).mul(U.night);
+      const glow = mix(warm.mul(avgLit), inside.mul(warm).mul(lamp).mul(1.45), near);
       const gh = hash(seed.mul(149.3)), tintA = select(gh.lessThan(.30), vec3(.066, .076, .084), select(gh.lessThan(.52), vec3(.052, .078, .094), select(gh.lessThan(.70), vec3(.056, .080, .076), select(gh.lessThan(.93), vec3(.088, .094, .098), vec3(.070, .062, .054))))); // gray, blue, green, silver, bronze
       const gtint = mix(vec3(.034, .038, .041), tintA, select(glassy, 1, 0));
       // coated glass mirrors sky and sunlit city: brighter toward the top, uneven across the face. Same term near and far, so nothing shifts with distance
@@ -127,7 +129,8 @@ export function facadeMaterial(tex, table) {
         const one = look.lessThan(1.5), fl = fract(ly.div(4.05)), fw = clamp(fwidth(ly.div(4.05)), 1e-4, 1), line = pulse(ly.div(4.05), float(0), float(.10), fw), jw = clamp(fwidth(u.div(1.52)), 1e-4, 1), joint = pulse(u.div(1.52), float(0), float(.05), jw), pane = h1(vec2(floor(u.div(1.52)), floor(ly.div(4.05)))), near = smoothstep(.5, .1, max(fw, jw));
         const g = select(one, vec3(.30, .47, .72), vec3(.50, .63, .76)).mul(mix(1, pane.mul(.16).add(.92), near)), k = clamp(line.mul(.45).add(joint.mul(.3)), 0, .6);
         const mast = one.and(ly.greaterThan(416)); col.assign(select(mast, vec3(.30, .31, .33), mix(g, g.mul(.45), k))); metal.assign(select(mast, .5, .92)); rough.assign(select(mast, .45, mix(.10, .3, k))); nor.assign(normalize(No.add(LT.mul(pane.sub(.5).mul(.010).mul(near)))));
-        emi.assign(emi.mul(select(mast, 0, .8)));
+        const pc = vec2(floor(u.div(3.04)), floor(ly.div(4.05))), pw = max(clamp(fwidth(u.div(3.04)), 1e-4, 9), fw), fl2 = h1(vec2(pc.y, seed.mul(331))), on = step(mix(h1(pc.add(seed.mul(77))), fl2, .5), .36).mul(mix(.2, 1, fl2.mul(h1(pc.add(9)))));
+        emi.assign(mix(vec3(1, .84, .62), vec3(.80, .91, 1), fl2).mul(mix(on.mul(.62), sparkle(pc.x, pc.y, pw, seed).mul(.11), smoothstep(.5, 1.3, pw))).mul(line.add(joint).min(1).mul(near).oneMinus()).mul(U.night).mul(wallK)); If(mast, () => { emi.assign(vec3(.75, .86, 1).mul(U.night).mul(.30)); });
       });
       If(look.greaterThan(2.5).and(look.lessThan(3.5)).and(wallK.greaterThan(.5)), () => { // folds of steel that drift sideways from floor to floor
         const w = sin(u.mul(.62).add(sin(ly.mul(.045)).mul(1.9)).add(mx_noise_float(vec2(u.mul(.09), ly.mul(.022))).mul(5))), wu = u.div(2.1), wv = ly.div(3.42), glassy2 = pulse(wu, float(.27), float(.73), clamp(fwidth(wu), 1e-4, 4)).mul(pulse(wv, float(.24), float(.84), clamp(fwidth(wv), 1e-4, 4))).mul(step(.001, cvP.add(step(30, ly))));
@@ -135,7 +138,7 @@ export function facadeMaterial(tex, table) {
       });
       If(look.greaterThan(3.5).and(look.lessThan(4.5)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.74, .69, .58).mul(lum.mul(.5).add(.72)), smoothstep(.10, .22, lum))); });
       const cu = select(look.greaterThan(4.5), smoothstep(221, 223, ly), select(look.greaterThan(3.5), smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
-      col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()));
+      col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()).add(col.mul(U.night).mul(select(look.greaterThan(4.5), smoothstep(190, 235, ly).mul(1.1), select(look.greaterThan(3.5), smoothstep(110, 215, ly).mul(.95), 0))).mul(vec3(1, .88, .68)))); // floodlit crowns
     });
     return vec4(col, 1);
   });

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, attribute, texture, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, dot, normalize, positionWorld, cameraPosition, cameraViewMatrix, fwidth, varying, property, mx_noise_float, dFdx, dFdy, cross, positionView, select, sin } from 'three/tsl';
+import { Fn, If, attribute, texture, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, dot, normalize, positionWorld, cameraPosition, cameraViewMatrix, fwidth, varying, property, mx_noise_float, exp, dFdx, dFdy, cross, positionView, select, sin } from 'three/tsl';
 import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
 // classes: road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead
 // light thrown by the Times Square screens onto the street
@@ -37,10 +37,10 @@ export function groundMaterial(tex) {
     const d = cameraPosition.sub(P).length(); nor.assign(normalize(n0.add(vec3(bx.x, 0, bx.y.negate()).mul(k).mul(smoothstep(140, 20, d)).mul(pud.oneMinus()))));
     return vec4(col, 1);
   });
-  m.colorNode = surf(); m.roughnessNode = rough; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.6).add(vec3(1, .8, .65).mul(.010))).add(col.mul(tsGlow()).mul(U.night)); return m;
+  m.colorNode = surf(); m.roughnessNode = rough; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.95).add(vec3(1, .8, .65).mul(.010))).add(col.mul(tsGlow()).mul(U.night)); return m;
 }
 // harbour and rivers: sum of moving noise gradients, physically plausible Fresnel from the standard material
-export function waterMesh(coast) {
+export function waterMesh(coast, skyline) {
   const m = new THREE.MeshPhysicalNodeMaterial(); const g = new THREE.CircleGeometry(60000, 96).rotateX(-Math.PI / 2);
   const s = Fn(([p, t]) => { const e = .15, f = q => mx_noise_float(q.mul(.045).add(t.mul(.05))).mul(.8).add(mx_noise_float(q.mul(vec2(.13, .21)).sub(t.mul(.13))).mul(.42)).add(mx_noise_float(q.mul(vec2(.5, .8)).add(t.mul(.35))).mul(.17)).add(mx_noise_float(q.mul(vec2(1.5, 2.3)).sub(t.mul(.7))).mul(.055)), h = f(p); return vec2(f(p.add(vec2(e, 0))).sub(h), f(p.add(vec2(0, e))).sub(h)).div(e); });
   const P = positionWorld, d = cameraPosition.sub(P).length(), fade = float(1).div(d.mul(.0011).add(1));
@@ -49,5 +49,11 @@ export function waterMesh(coast) {
   const o = max(max(P.x.add(6030).negate(), P.x.sub(7390)), max(P.z.add(15430).negate(), P.z.sub(8190))), ld = smoothstep(.35, .65, texture(coast, P.xz.add(64000).div(128000)).r).mul(smoothstep(0, 60, o));
   const sea = mix(vec3(.018, .022, .017), vec3(.027, .030, .021), mx_noise_float(P.xz.mul(.0021)).mul(.5).add(.5)), soil = mix(vec3(.10, .115, .07), vec3(.20, .19, .17), mx_noise_float(P.xz.mul(.0016)).mul(.5).add(mx_noise_float(P.xz.mul(.009)).mul(.35)).add(.5).clamp(0, 1));
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(grad.x.negate().mul(ld.oneMinus()), 1, grad.y.negate().mul(ld.oneMinus()), 0)).xyz); m.colorNode = mix(sea, soil, ld); m.roughnessNode = mix(mix(float(.42), float(.16), fade), 1, ld); m.specularIntensityNode = mix(float(.36), 0, ld); m.metalness = 0;
+  // the lit skyline mirrored in the rivers: follow the reflected ray over a height map of the city until it passes below a rooftop
+  m.emissiveNode = Fn(() => {
+    const V = P.sub(cameraPosition).normalize(), n = normalize(vec3(grad.x.negate().mul(.55), 1, grad.y.negate().mul(.55))), r0 = V.sub(n.mul(dot(V, n).mul(2))), r = vec3(r0.x, max(r0.y, .004), r0.z), e = r.xz.normalize(), up = r.y.div(max(r.xz.length(), .05)), acc = float(0).toVar(), hue = float(0).toVar(), j = fract(sin(dot(P.xz, vec2(12.9898, 78.233))).mul(43758.5453)).mul(.25);
+    for (let i = 0; i < 12; i++) { const t = float(45 * Math.pow(1.42, i)).mul(j.add(1)), q = P.xz.add(e.mul(t)), s = texture(skyline, q.sub(vec2(-6144, -15360)).div(vec2(13312, 23040))).level(0).r, h = s.mul(s).mul(510), y = up.mul(t), hit = smoothstep(y, y.add(8), h).mul(acc.oneMinus()), c = floor(q.div(48)), k = fract(sin(dot(c, vec2(41.3, 17.9))).mul(4375.5)); acc.addAssign(hit); hue.addAssign(hit.mul(k.mul(k).mul(1.5).add(.18)).mul(exp(t.mul(-.00022)))); }
+    const F = float(1).sub(max(dot(V.negate(), n), 0)).pow(5).mul(.90).add(.03); return vec3(1, .70, .42).mul(hue).mul(F).mul(.42).mul(U.night).mul(ld.oneMinus());
+  })();
   const w = new THREE.Mesh(g, m); w.position.y = -.9; w.receiveShadow = false; w.frustumCulled = false; w.name = 'water'; return w;
 }

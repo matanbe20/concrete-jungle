@@ -20,6 +20,6 @@ export async function screens(scene) {
   });
   const edge = min(min(q.x, q.x.oneMinus()).mul(w), min(q.y, q.y.oneMinus()).mul(h)), aa = max(fwidth(edge), .004), on = smoothstep(float(.16).sub(aa), float(.16).add(aa), edge).mul(select(k.lessThan(8.5).and(frontFacing), 1, 0)); // backs stay dark
   const px = q.mul(vec2(w, h)).mul(28), fw = max(fwidth(px.x), fwidth(px.y)), dots = smoothstep(.62, .30, fract(px).sub(.5).length()), led = mix(1, dots.mul(1.7), smoothstep(.45, .15, fw)); // separate diodes when you stand close
-  m.colorNode = mix(vec3(.035, .036, .04), vec3(.010), on); m.roughnessNode = mix(.6, .38, on); m.metalness = 0; m.emissiveNode = picture().mul(led).mul(mix(.62, 1.55, U.night)).mul(on);
+  m.colorNode = mix(vec3(.035, .036, .04), vec3(.010), on); m.roughnessNode = mix(.6, .38, on); m.metalness = 0; m.emissiveNode = picture().mul(led).mul(mix(.62, 1.05, U.night)).mul(on);
   const x = new THREE.Mesh(g, m); x.name = 'screens'; x.castShadow = x.receiveShadow = true; x.matrixAutoUpdate = false; scene.add(x); return x;
 }
