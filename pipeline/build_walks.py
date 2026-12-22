@@ -1,0 +1,43 @@
+"""Where people can walk: for each side of each street, the strip between the surveyed curb and the first wall, lawn or water, every 3 m.
+-> data/work/walks.json {tile: {segment: [[side, start m, [near, far, ...] in dm from the centerline]]}}. Run after build_tiles.py, before export_raw.py."""
+import concurrent.futures as cf, json, pickle, sys, time, numpy as np, shapely
+from shapely import STRtree
+from config import *
+STEP, D = 3., .4; TS = 512
+SQUARE = [([[-84, 796], [92, 1389]], 14), ([[-143, 846], [219, 1494]], 14)]  # Times Square plazas: lines down the middle
+def init():
+    global S, ROOF
+    S = pickle.load(open(WORK / "tiles_state.pkl", "rb")); B = np.load(WORK / "buildings.npz"); V, I, vo, io = B["V"], B["I"], B["vo"], B["io"]
+    t = (I.astype("i8") + np.repeat(vo[:-1], np.diff(io))).reshape(-1, 3); a, b, c = V[t[:, 0], :2], V[t[:, 1], :2], V[t[:, 2], :2]
+    k = np.abs((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])) > .1; ROOF = STRtree(shapely.polygons(np.stack([a[k], b[k], c[k], a[k]], 1).astype("f8")))
+def blocked(P):  # everything people cannot stand on around these streets (they run past their tile), prepared for fast point tests
+    if not P: return []
+    a = np.concatenate(P); box = shapely.box(*(a.min(0) - 60), *(a.max(0) + 60)); L = []
+    for T in (S["road"][0], ROOF, *(S[n][0] for n in ("water", "lake", "grass", "bed", "pool", "court"))):
+        g = T.geometries[T.query(box, predicate="intersects")]
+        if len(g): u = shapely.union_all(shapely.intersection(shapely.make_valid(g), box)); shapely.prepare(u); L.append(u)
+    return L
+def side(P, f, w, o, reach, L, wide=9):
+    d = np.diff(P, axis=0); l = np.hypot(*d.T); s = np.concatenate([[0], np.cumsum(l)]); n = int(s[-1] // STEP)
+    if n < 5: return []
+    q = np.arange(n + 1) * STEP; i = np.clip(np.searchsorted(s, q, "right") - 1, 0, len(l) - 1); u = d[i] / l[i, None]; p = P[i] + u * (q - s[i])[:, None]
+    off = f * np.arange(max(0, w / 2 - 3), w / 2 + reach, D) - o; pt = (p[:, None] + off[None, :, None] * np.stack([u[:, 1], -u[:, 0]], -1)[:, None]).reshape(-1, 2); bad = np.zeros(len(pt), bool)
+    for u in L: r = np.nonzero(~bad)[0]; bad[r] = shapely.intersects_xy(u, pt[r, 0], pt[r, 1])
+    ok = ~bad.reshape(n + 1, -1); ok = ok[:, 1:-1] & ok[:, :-2] & ok[:, 2:]; off = off[1:-1] * 10; out = []; cur = None  # 0.4 m clear on both sides
+    for k in range(n + 1):
+        e = np.flatnonzero(np.diff(np.r_[0, ok[k].astype(int), 0])).reshape(-1, 2); e = [r for r in e if r[1] - r[0] >= 3]; v = None
+        if e: a, b = e[0] if wide == 9 else max(e, key=lambda r: r[1] - r[0]); v = (off[a], off[min(b - 1, a + wide)])
+        if cur and v and abs(v[0] - cur[2][-2]) < 12: cur[2] += v
+        else: cur = [f, k * STEP, list(v)] if v else None; out += [cur] if cur else []
+    return [[f, a, [int(round(x)) for x in r]] for f, a, r in out if len(r) >= 12]
+def tile(k):
+    G = json.loads((WORK / "tiles" / f"{k[0]}_{k[1]}.json").read_text()); o = {}; SQ = [(p, w) for p, w in SQUARE if (p[0][0] // TS, p[0][1] // TS) == tuple(k)]; L = blocked([np.array(s["p"], "f8") for s in G if s["t"] == "1"] + [np.array(p, "f8") for p, _ in SQ])
+    for i, s in enumerate(G):
+        if s["t"] == "1" and s["w"] >= 5: o[i] = [r for f in (1, -1) for r in side(np.array(s["p"], "f8"), f, s["w"], s["o"], 9, L)]
+    sq = [dict(p=p, t="sq", w=0, o=0, wk=[r for f in (1, -1) for r in side(np.array(p, "f8"), f, 0, 0, w, L, 40)]) for p, w in SQ]
+    return f"{k[0]}_{k[1]}", o, sq
+if __name__ == "__main__":
+    t0 = time.time(); T = json.loads((WORK / "tiles.json").read_text())
+    with cf.ProcessPoolExecutor(6, initializer=init) as ex: R = list(ex.map(tile, T, chunksize=4))
+    (WORK / "walks.json").write_text(json.dumps({k: {"wk": o, "sq": q} for k, o, q in R}, separators=(",", ":"))); L = [r for _, o, q in R for v in [*o.values(), *(s["wk"] for s in q)] for r in v]
+    print("walkable strips", len(L), "km", round(sum(len(r[2]) / 2 * STEP for r in L) / 1000), "median width m", np.median([(abs(r[2][j + 1] - r[2][j])) / 10 for r in L for j in range(0, len(r[2]), 2)]), round(time.time() - t0), "s")

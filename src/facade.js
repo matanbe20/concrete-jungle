@@ -1,5 +1,5 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
-import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { LIBERTY } from './liberty.js';
+import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
 import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
 import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
@@ -30,7 +30,7 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
 export const sparkle = (x, y, w, seed) => { const l = max(w.mul(2.2), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }, r = mix(at(a), at(a.add(1)), f); return r.pow(4).mul(5.5); };
 // Buildings drawn by a hand-made model instead: their surveyed block collapses to a point on the GPU but still stops walkers and clicks
 const MODELLED = [CATHEDRAL, LIBERTY];
-export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32767).round().add(32767); let hit = id.equal(MODELLED[0]); for (const b of MODELLED.slice(1)) hit = hit.or(id.equal(b)); return select(hit, vec3(0), positionLocal); };
+export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32767).round().add(32767); let hit = id.equal(MODELLED[0]); for (const b of MODELLED.slice(1)) hit = hit.or(id.equal(b)); const top = id.equal(CHRYSLER).and(positionLocal.y.greaterThan((CROWN_Y - 256) * 64 / 32767)); /* only its crown is replaced */ return select(hit, vec3(0), select(top, vec3(positionLocal.x, (CROWN_Y - 256) * 64 / 32767, positionLocal.z), positionLocal)); };
 export function facadeMaterial(tex, table) {
   const shops = shopSigns();
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
@@ -105,7 +105,7 @@ export function facadeMaterial(tex, table) {
       const gtint = mix(vec3(.034, .038, .041), tintA, select(glassy, 1, 0));
       // coated glass mirrors sky and sunlit city: brighter toward the top, uneven across the face. Same term near and far, so nothing shifts with distance
       const mir = select(glassy, .10, .18).mul(mix(.55, 1.25, smoothstep(0, 160, y))).mul(big.mul(.12).add(1)).mul(mix(.38, .72, hash(seed.mul(71.9)))), mirC = mix(tintA.mul(1.5), vec3(.135, .150, .165), .5).mul(mir);
-      const gcol = mix(vec3(.36, .34, .31).mul(select(glassy, .19, .20)), inside.mul(select(glassy, .24, .20)), near).add(gtint.mul(.5)).add(mirC), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
+      const gcol = mix(vec3(.36, .34, .31).mul(select(glassy, .27, .20)).mul(mix(vec3(1), tintA.div(dot(tintA, vec3(.333))).pow(vec3(1.5)), select(glassy, 1, 0))), inside.mul(select(glassy, .30, .20)), near).add(gtint.mul(select(glassy, 1.0, .5))).add(mirC), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
       const jamb = wall.mul(.42), win = mix(jamb, mix(gcol, frameC, frame), glassK), gk = cov.mul(glassK).mul(frame.oneMinus());
       // spandrels on curtain walls
       const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(1.5).add(mirC.mul(1.5)), frameC.mul(mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), 1.3)), .40); wall.assign(mix(wall, spC, sp.mul(topGap)));
@@ -115,10 +115,9 @@ export function facadeMaterial(tex, table) {
       const wob = vec3(h1(cell.add(3.1)).sub(.5), h1(cell.add(9.4)).sub(.5), 0).mul(.012), bump = mn.xy.mul(near).mul(cov.oneMinus()).mul(.7);
       nor.assign(normalize(N.add(T.mul(mix(bump.x, wob.x, gk))).add(vec3(0, 1, 0).mul(mix(bump.y, wob.y, gk)))));
       // curtain walls reflect; F is the coating's reflectance, stronger at a glancing angle
-      If(glassy.and(isBlind.not()).and(C.y.sub(100).lessThan(.5).or(C.y.sub(100).greaterThan(2.5))).and(back.not()), () => { const Rn = normalize(nor), R = V.negate().add(Rn.mul(dot(V, Rn).mul(2))), F0 = mix(.18, .34, hash(seed.mul(71.9))), F = F0.add(float(1).sub(F0).mul(float(1).sub(max(dot(V, Rn), 0)).pow(5))); const g0 = mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), .75);
-        const body = mix(float(.30), mix(float(1), oneM(frame), near), cov.mul(glassK)).mul(topGap).mul(select(low, .6, 1)); emi.addAssign(mirrored(P, N, normalize(R), max(fwidth(u), fwidth(y))).mul(g0).mul(F).mul(body)); });
-      // landmark crowns: Chrysler's stainless steel, Empire State's lit mast
-      If(style.equal(12).and(y.greaterThan(196)), () => { const r = pulse(y.div(1.1), float(0), float(.08), clamp(fwidth(y.div(1.1)), 1e-4, 4)); col.assign(vec3(.62, .63, .64).mul(r.mul(.35).oneMinus())); metal.assign(.95); rough.assign(.24); nor.assign(N); emi.assign(vec3(1, .86, .62).mul(cov).mul(U.night).mul(1.6)); });
+      If(glassy.and(isBlind.not()).and(C.y.sub(100).lessThan(.5).or(C.y.sub(100).greaterThan(2.5))).and(back.not()), () => { const Rn = normalize(nor), R = V.negate().add(Rn.mul(dot(V, Rn).mul(2))), F0 = mix(.10, .21, hash(seed.mul(71.9))), F = F0.add(float(1).sub(F0).mul(float(1).sub(max(dot(V, Rn), 0)).pow(5))); const g0 = mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), .75);
+        const body = mix(float(.16), mix(float(1), oneM(frame), near), cov.mul(glassK)).mul(topGap).mul(select(low, .6, 1)); emi.addAssign(mirrored(P, N, normalize(R), max(fwidth(u), fwidth(y))).mul(g0).mul(F).mul(body)); });
+      // Empire State's lit mast (the Chrysler crown is src/chrysler.js)
       If(style.equal(11).and(y.greaterThan(318)), () => { col.assign(vec3(.42, .43, .44)); metal.assign(.6); rough.assign(.35); nor.assign(N); emi.assign(vec3(1, .95, .86).mul(U.night).mul(select(y.greaterThan(385), .12, .75)).mul(cov.mul(.8).add(.35))); });
       // shop fascia: a coloured sign band above each storefront
       const sb0 = float(.80), sb1 = float(.95), shop = floor(bx.div(3)), sh0 = h1(vec2(shop.add(seed.mul(661)), 7)), sh1 = h1(vec2(shop.add(seed.mul(661)), 19)), gyl = y.div(h1f), px_ = dFdx(vec2(u, y)), py_ = dFdy(vec2(u, y));

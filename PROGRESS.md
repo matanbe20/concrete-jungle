@@ -99,6 +99,11 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 
 - Glass toned down after feedback that towers looked like one giant mirror: panes reflect 18-34 % (was 26-50 %), floor bands are mostly matte and tinted, interiors show more.
 
+- Pedestrians: they now walk only on strips of real pavement between the surveyed curb and the first wall or lawn (`pipeline/build_walks.py`); 1,280 people checked at eight places, none on roadway or inside a building (before: 31 and 62). The recorded walk's own forward motion is removed, which fixed the long sliding steps and the jump back (`tests/test_walk.py`). Some people stand, text or talk. Times Square holds up to 7,000 (3,300 drawn in the default view).
+- Chrysler Building crown modelled by hand (`src/chrysler.js`): seven terraced arches a side, triangular windows, eagles, needle; lit at night.
+- Glass toned down a second time: panes reflect 10-21 %, and half of the reflection is a soft blur instead of a sharp mirror image.
+- Cost of the Times Square crowd on the RTX 5080 at 2560x1440: 5.3 -> 8.5 ms a frame (about 119 fps, measured while other programs were also using the GPU).
+
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds

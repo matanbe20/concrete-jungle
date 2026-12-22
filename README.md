@@ -19,6 +19,7 @@ uv run python pipeline/build_buildings.py
 uv run --with osmium python pipeline/park_download.py   # benches, fences, hydrants, rocks from OpenStreetMap
 uv run python pipeline/build_tiles.py
 uv run python pipeline/build_details.py  # fire escapes, cornices, awnings, park furniture
+uv run python pipeline/build_walks.py
 uv run python pipeline/build_context.py
 uv run python pipeline/build_svf.py
 uv run python pipeline/build_lampmap.py

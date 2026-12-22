@@ -19,6 +19,9 @@ def one(w):
     return w, "kept"
 if __name__ == "__main__":
     for s in "mf":
+        for k, n in (("idle", "idle_neutral_01"), ("text", "cell_phone_textmessage"), ("talk", "gestic_talk_neutral_01")):
+            f = D / f"{k}_{s}.fbx"
+            if not f.exists(): f.write_bytes(raw(next(p for p in T if p.endswith(f"/{s}_{n}.max.fbx"))))
         f = D / f"walk_{s}.fbx"
         if not f.exists(): f.write_bytes(raw(next(p for p in T if p.endswith(f"/{s}_walk_neutral_01.max.fbx"))))
     with cf.ThreadPoolExecutor(6) as x: print(list(x.map(one, WHO)))

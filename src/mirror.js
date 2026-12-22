@@ -11,7 +11,7 @@ export const mirrored = (P, N, R, px) => {
     const O = P.add(N.mul(9)).toVar(), t = float(6).toVar(), prev = float(0).toVar(), hit = float(0).toVar(), free = float(0).toVar(); // free: the ray has left the building it starts on (upper floors stand behind a wider base)
     Loop({ start: int(0), end: int(20), type: 'int', condition: '<' }, () => { const q = O.add(R.mul(t)); If(q.y.greaterThan(500).and(R.y.greaterThan(0)), () => { Break(); }); If(q.y.lessThan(hOf(at(q.xz))), () => { If(free.greaterThan(.5), () => { hit.assign(1); Break(); }); }).Else(() => { free.assign(1); }); prev.assign(t); t.mulAssign(1.27); });
     // sky: undo the greying used for diffuse light, melt into the haze at the horizon
-    const env = pmremTexture(now, vec3(R.x, max(R.y, .012), R.z), float(.03)); envs.push(env); /* one node per use: a shared one keeps the first caller's direction */ const s = env.rgb, l = dot(s, vec3(.2126, .7152, .0722)), sky = mix(max(mix(vec3(l), s, mix(float(2.1), 1.1, U.night)), 0), U.horizon, exp(max(R.y, 0).mul(-7))).toVar();
+    const env = pmremTexture(now, vec3(R.x, max(R.y, .012), R.z), float(.03)); envs.push(env); /* one node per use: a shared one keeps the first caller's direction */ const s = env.rgb, l = dot(s, vec3(.2126, .7152, .0722)), sky = mix(max(mix(vec3(l), s, mix(float(2.1), 1.1, U.night)), 0), U.horizon, exp(max(R.y, 0).mul(-7))).toVar(); const clear = sky.toVar();
     If(hit.greaterThan(.5), () => {
       for (let i = 0; i < 4; i++) { const m = prev.add(t).mul(.5), q = O.add(R.mul(m)), b = q.y.lessThan(hOf(at(q.xz))); t.assign(select(b, m, t)); prev.assign(select(b, prev, m)); }
       const q = O.add(R.mul(t)), c = at(q.xz.add(R.xz.mul(2))), e = R.xz.div(max(R.xz.length(), .01)), a = vec2(.485, -.875), b = vec2(.875, .485), da = dot(e, a), db = dot(e, b), n = select(abs(da).greaterThan(abs(db)), a.mul(da.sign().negate()), b.mul(db.sign().negate()));
@@ -21,6 +21,7 @@ export const mirrored = (P, N, R, px) => {
       const lamp = mix(float(.11), step(.72, rnd(id)).mul(rnd(id.add(7))).mul(.8), k).mul(cov).mul(U.night);
       sky.assign(mix(wall.mul(day.mul(.97).add(.03)).add(mix(vec3(1, .66, .36), vec3(.9, .95, 1), rnd(floor(q.xz.div(40)))).mul(lamp)), sky, smoothstep(300, 2600, t).mul(.55)));
     });
-    return sky;
+    // real panes are never perfectly flat: half of what they show is a soft blur of city below and sky above
+    const cityC = vec3(.40, .39, .38).mul(U.horizon.mul(.55).add(U.sunCol.mul(.22))).mul(U.night.oneMinus()).add(vec3(.030, .024, .018).mul(U.night)); return mix(sky, mix(cityC, clear, smoothstep(-.12, .42, R.y)), .55);
   })();
 };
