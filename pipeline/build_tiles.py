@@ -53,6 +53,10 @@ def drape(m, geom, c, zf, cells, tree):
                 for r in polys(q):
                     if r.area > .01: m.poly(r, c, zf)
 
+def safe(op, a, b):
+    """Overlay that retries on a 1 mm grid when GEOS cannot resolve nearly coincident edges."""
+    try: return op(a, b)
+    except shapely.errors.GEOSException: return op(shapely.make_valid(shapely.set_precision(a, .001)), shapely.make_valid(shapely.set_precision(b, .001)), grid_size=.001)
 S = {}
 def clip(key, box):
     T, G = S[key]; i = T.query(box, predicate="intersects")
@@ -120,15 +124,15 @@ def streets(b, box, m, rng):
 
 def tile(key):
     i, j = key; b = (i * TS, j * TS, (i + 1) * TS, (j + 1) * TS); box = shapely.box(*b); rng = np.random.default_rng(i * 1009 + j + 99999); m = Mesh()
-    water = clip("water", box); pier = clip("pier", box); land = box.difference(water).union(pier); B = np.nonzero(S["bt"] == S["tid"].get(key, -1))[0]
-    if land.area < 40 and not len(B): return None
+    water = clip("water", box); pier = clip("pier", box); land = safe(shapely.union, safe(shapely.difference, box, water), pier); B = np.nonzero(S["bt"] == S["tid"].get(key, -1))[0]
+    if land.area < 40 and not len(B) and clip("deck", box).area < 100: return None
     cells = grid_cells(b); tree = STRtree(cells); up = lambda x, y: Z(x, y) + .15
-    road = clip("road", box).intersection(land) if not land.is_empty else land
-    left = land.difference(road); parts = []
-    lakes = clip("lake", box); left = left.difference(lakes)
+    road = safe(shapely.intersection, clip("road", box), land) if not land.is_empty else land
+    left = safe(shapely.difference, land, road); parts = []
+    lakes = clip("lake", box); left = safe(shapely.difference, left, lakes)
     for k in ("pool", "track", "path", "court", "grass"):
-        g = clip(k, box).intersection(left); parts.append((k, g)); left = left.difference(g)
-    pr = pier.intersection(left); left = left.difference(pr); sw = clip("sidewalk", box).intersection(left); left = left.difference(sw)
+        g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
+    pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
     drape(m, road, "road", Z, cells, tree)
     for k, g in parts + [("pier", pr), ("sidewalk", sw), ("plaza", left)]: drape(m, g, k, up, cells, tree)
     inner = box.buffer(-.01)
@@ -169,6 +173,23 @@ def tile(key):
     (WORK / "tiles" / f"{i}_{j}.json").write_text(json.dumps(graph, separators=(",", ":")))
     return key, len(V), len(I), len(tr), len(lamps), len(sig)
 
+def park_trees(parks, street):
+    """The street tree census stops at the park wall. Inside parks, trees stand at the crown peaks of the measured canopy height map."""
+    import rasterio, rasterio.features
+    from rasterio.warp import reproject, Resampling
+    from rasterio.transform import from_origin
+    from scipy import ndimage as nd_
+    from scipy.spatial import cKDTree
+    with rasterio.open(RAW / "canopy.tif") as r:
+        x0, y1, W, H = -6000, 15500, 13500, 23500; tr = from_origin(x0 + OX, y1 + OY, 1, 1); a = np.zeros((H, W), "f4")
+        reproject(r.read(1).astype("f4"), a, src_transform=r.transform, src_crs=r.crs, dst_transform=tr, dst_crs=CRS, resampling=Resampling.bilinear)
+    tl = from_origin(x0, y1, 1, 1); ras = lambda g: rasterio.features.rasterize(((q, 1) for q in g), (H, W), transform=tl, dtype="u1").astype(bool)
+    ok = ras(parks) & ~ras([q for k in ("road", "court", "pool", "track", "lake", "water", "path") for q in S[k][1]])
+    fp = [json.loads(l) for l in __import__("gzip").open(RAW / "footprints.ndjson.gz", "rt", encoding="utf8")]; ok &= ~ras([q for q in local(shapely.from_geojson([json.dumps(f["geometry"]) for f in fp if f["geometry"] and str(f["properties"]["bin"])[0] == "1"]))])
+    s = nd_.gaussian_filter(a, 1.1); pk = (s == nd_.maximum_filter(s, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2)) & (s > 2.6) & ok
+    r_, c_ = np.nonzero(pk); P = np.column_stack([x0 + c_ + .5, y1 - r_ - .5]); h = np.minimum(nd_.maximum_filter(a, 3)[r_, c_] * 1.12, 27); far = cKDTree(street).query(P)[0] > 4.5; P, h = P[far], h[far]
+    g = np.random.default_rng(5).choice([0, 1, 1, 1, 3, 2, 4], len(P), p=[.2, .2, .2, .15, .12, .08, .05]); print("park trees", len(P), "median height", np.median(h).round(1), flush=True)
+    return np.column_stack([P, h * 1.6, g, h])
 def setup():
     global S; S = {}; codes = lambda P, k, v: np.array([str(p.get(k)) in v for p in P])
     def reg(n, g): g = np.array([x for x in g if not x.is_empty], object); S[n] = (STRtree(g), g)
@@ -191,7 +212,7 @@ def setup():
     GEN = [("Platanus", 0), ("Quercus", 1), ("Ulmus", 1), ("Ginkgo", 2), ("Pyrus", 2), ("Gleditsia", 3), ("Pinus", 4), ("Picea", 4), ("Acer", 0), ("Prunus", 2)]; Q = []
     for r in nd("treepoints"):
         c = r["location"]["coordinates"]; s = r.get("genusspecies") or ""; Q.append((c[0], c[1], min(60, float(r.get("dbh") or 6)), next((v for a, v in GEN if s.startswith(a)), 1)))
-    Q = np.array(Q); x, y = to_m.transform(Q[:, 0], Q[:, 1]); Q[:, 0], Q[:, 1] = x - OX, y - OY; S["trees"] = Q
+    Q = np.array(Q); x, y = to_m.transform(Q[:, 0], Q[:, 1]); Q[:, 0], Q[:, 1] = x - OX, y - OY; S["trees"] = np.vstack([np.column_stack([Q, np.zeros(len(Q))]), park_trees(PK, Q[:, :2])])
     A = json.loads((WORK / "buildings.json").read_text()); ti = np.array([(int(a["x"] // TS), int(a["n"] // TS)) for a in A]); keys = sorted(set(map(tuple, ti.tolist()))); S["tid"] = {k: n for n, k in enumerate(keys)}; S["bt"] = np.array([S["tid"][tuple(k)] for k in ti.tolist()])
     return keys
 def init(p):
@@ -207,5 +228,7 @@ if __name__ == "__main__":
         for f in cf.as_completed(fs):
             r = f.result()
             if r: n.append(r)
+    near = {(i + a, j + b) for i, j in S["tid"] for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    n = [r for r in n if r[0] in near and (r[0] in S["tid"] or r[4] or r[3] or clip("deck", shapely.box(r[0][0] * TS, r[0][1] * TS, (r[0][0] + 1) * TS, (r[0][1] + 1) * TS)).area > 100)]
     (WORK / "tiles.json").write_text(json.dumps([r[0] for r in n])); a = np.array([r[1:] for r in n])
     print("tiles", len(n), "ground verts/tris/trees/lamps/signals", a.sum(0), "max", a.max(0), round(time.time() - t0, 1), "s")

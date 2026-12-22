@@ -20,7 +20,7 @@ const pickC = (arr, i) => { let n = v3(...arr[0]); for (let k = 1; k < arr.lengt
 const h1 = Fn(([p]) => { const q = fract(p.xyx.mul(vec3(.1031, .1030, .0973))).toVar(); q.addAssign(dot(q, q.yzx.add(33.33))); return fract(q.x.add(q.y).mul(q.z)); }, { p: 'vec2', return: 'float' });
 // box-filtered periodic pulse: exact coverage at any distance, so window grids never shimmer or pop
 const ip = (t, a, b) => floor(t).mul(b.sub(a)).add(clamp(fract(t).sub(a), 0, b.sub(a)));
-const pulse = (t, a, b, w) => ip(t.add(w.mul(.5)), a, b).sub(ip(t.sub(w.mul(.5)), a, b)).div(w);
+export const pulse = (t, a, b, w) => ip(t.add(w.mul(.5)), a, b).sub(ip(t.sub(w.mul(.5)), a, b)).div(w);
 
 export function buildingTable(buf) { // 3 RGBA32F texels per building
   const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);

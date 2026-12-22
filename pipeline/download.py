@@ -116,6 +116,22 @@ def overpass(name, body, bbox=MANHATTAN):
     r.raise_for_status()
     p = RAW / f"{name}.json"; p.write_bytes(r.content); record(name, p, url="https://overpass-api.de", query=q)
 
+def canopy():
+    """Meta/WRI 1 m canopy height (CC BY 4.0): only the window over Manhattan is read."""
+    if (RAW / "manifest/canopy.json").exists(): return
+    import os, rasterio
+    from rasterio.windows import from_bounds
+    from rasterio.warp import transform_bounds
+    u = "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/032010110.tif"; p = RAW / "canopy.tif"
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=2, GDAL_HTTP_USERAGENT=UA["User-Agent"]), rasterio.open("/vsicurl/" + u) as r:
+        w = from_bounds(*transform_bounds("EPSG:4326", r.crs, *MANHATTAN), r.transform).round_offsets().round_lengths(); a = r.read(1, window=w)
+        with rasterio.open(p, "w", driver="GTiff", width=a.shape[1], height=a.shape[0], count=1, dtype="uint8", crs=r.crs, transform=r.window_transform(w), compress="deflate", tiled=True) as o: o.write(a, 1)
+    record("canopy", p, url=u, license="CC BY 4.0, Meta and World Resources Institute")
+
+def plain(name, url, fn, **kw):
+    if (RAW / "manifest" / f"{name}.json").exists(): return
+    p = RAW / fn; p.write_bytes(get(url).content); record(name, p, url=url, **kw)
+
 M = MANHATTAN
 GROUPS = {
  "model": [lambda: bulk("multipatch", "https://s-media.nyc.gov/agencies/oti/DA_WISE_Multipatch.zip"),
@@ -134,8 +150,11 @@ GROUPS = {
          lambda: socrata("treepoints", "hn5i-inap", "tpstructure='Full'", bbox=M, geom="location", geo=False, select="dbh,genusspecies,tpcondition,location", page=50000),
          lambda: socrata("trees", "uvpi-gqnh", "borocode='1'", geo=False, select="tree_dbh,status,spc_common,latitude,longitude")],
  "dem": [usgs],
+ "canopy": [canopy],
+ "coast": [lambda: plain("ne_land", "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson", "ne_10m_land.geojson", license="public domain, Natural Earth")],
  "overture": [lambda: overture("buildings", "building", "ov_buildings", "id,height,num_floors,min_height,names.primary AS name,class,sources[1].dataset AS src,ST_AsWKB(geometry) AS wkb")],
  "osm": [lambda: overpass("osm_bridges", 'way["man_made"="bridge"];way["bridge"]["highway"~"motorway|trunk|primary|secondary"];'),
+         lambda: overpass("osm_landmarks", 'nwr["bridge:support"];nwr["name"~"^(Statue of Liberty|Vessel|TKTS|Bethesda Fountain|Belvedere Castle|Washington Square Arch|Prometheus|Wollman Rink|Charging Bull|Little Island|Bow Bridge)$"];way["man_made"="bridge"]["name"];'),
          lambda: overpass("osm_parts", 'way["building:part"];relation["building:part"];'),
          lambda: overpass("osm_street", 'node["highway"~"traffic_signals|crossing|street_lamp"];way["natural"="wood"];way["leisure"~"pitch|garden"];way["highway"~"footway|path|cycleway"]["footway"!="sidewalk"];node["natural"="tree"];')],
 }
