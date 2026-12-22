@@ -42,6 +42,8 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Landmark finishes: One World Trade Center (blue mirror glass), 3, 4 and 7 WTC, 8 Spruce Street (rippled steel), Woolworth Building and 40 Wall Street (green copper crowns).
 - Fixed: elevated roads and bridge ramps buckled between levels, because survey points of roads above and below were mixed. Each deck now keeps only points a drivable grade can join.
 
+- Times Square: 189 framed displays laid out on the surveyed walls that face the square, with news ribbons, changing adverts and visible diodes up close. The artwork is for invented brands, built from CC0 pictures. Wall positions are real; which screen hangs where, and its size, is an approximation.
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|
@@ -64,7 +66,6 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Requested: more realistic people (body shapes, clothing, faces, varied poses and groups instead of capsule figures)
 - Requested: more realistic cars (real proportions, glass, reflections, wheels, lights; proper taxis, buses, vans and trucks)
 - Requested: better night lighting (light pools, headlights on the road, wet reflections, varied window light, lit crowns and bridges)
-- Requested: redo the Times Square billboards, which look bad: varied sizes and shapes at real positions, framed screens, photographic-style and moving content, no cropped or repeated text. Brands stay fictional
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
 - Address search and building info, cinematic tour, time and weather panel, quality presets

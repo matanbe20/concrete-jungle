@@ -1,7 +1,7 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
-import { output, dFdx, dFdy } from 'three/tsl'; import { posters, shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
+import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
 //            brownstone tenement prewar castiron curtain postwar deco glassres civic industrial
 const S = {
@@ -26,9 +26,8 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
   const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
-const seg2 = (p, a, b) => { const q = p.sub(a), d = b.sub(a); return q.sub(d.mul(clamp(dot(q, d).div(dot(d, d)), 0, 1))).length(); };
 export function facadeMaterial(tex, table) {
-  const ads = posters(), shops = shopSigns();
+  const shops = shopSigns();
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
   const pw = attribute('p4', 'vec4'), id = pw.w.mul(32767).round().add(32767), tx = int(id.mod(256)).mul(3), ty = int(floor(id.div(256)));
   const A = varying(textureLoad(table, ivec2(tx, ty)), 'vA').setInterpolation('flat', 'either'), B = varying(textureLoad(table, ivec2(tx.add(1), ty)), 'vB').setInterpolation('flat', 'either'), C = varying(textureLoad(table, ivec2(tx.add(2), ty)), 'vC').setInterpolation('flat', 'either');
@@ -118,14 +117,6 @@ export function facadeMaterial(tex, table) {
         const sc_ = mix(mix(vec3(.02, .022, .026), vec3(.27, .02, .02), step(.6, sh1)), mix(vec3(.02, .06, .17), vec3(.02, .10, .05), step(.7, sh1)), step(.66, sh0)), bh = h1f.mul(.15), sw = bh.mul(8), wd = bw.mul(3), cx = fract(bx.div(3)).sub(.5).mul(wd), ci = floor(h1(vec2(shop, seed.mul(43))).mul(64)), sc1 = vec2(float(1).div(sw.mul(4)), float(-1).div(bh.mul(16))), q = vec2(cx.div(sw).add(.5), gyl.sub(sb0).div(sb1.sub(sb0)).oneMinus());
         const L = texture(shops, vec2(ci.mod(4).add(clamp(q.x, .004, .996)).div(4), floor(ci.div(4)).add(q.y).div(16))).grad(px_.mul(sc1), py_.mul(sc1)).r;
         col.assign(mix(sc_, vec3(.75, .72, .66), L)); rough.assign(.45); nor.assign(N); emi.assign(mix(sc_.mul(.35), vec3(1, .86, .66).mul(1.3), L).mul(U.night)); });
-      // Times Square: LED walls on the real frontage buildings (generic artwork, no real brands)
-      const tsd = min(seg2(P.xz, vec2(-84, -796), vec2(92, -1389)), seg2(P.xz, vec2(-143, -846), vec2(219, -1494))), isTS = use.greaterThan(3.5).and(tsd.lessThan(64)), sgnTop = select(use.greaterThan(4.5), wt.sub(ground), min(wt.sub(ground).sub(1.5), mix(24, 62, hash(seed.mul(71.3)))));
-      If(isTS.and(back.not()).and(W.greaterThan(5)).and(y.greaterThan(5.6)).and(y.lessThan(sgnTop)), () => {
-        const nx = max(floor(W.div(mix(9, 24, hash(seed.mul(5.5))))), 1), pw = W.div(nx), ix = floor(u.div(pw)), ph0 = mix(6, 18, h1(vec2(ix.add(3), seed.mul(99)))), iy = floor(y.sub(5.6).div(ph0)), lx = fract(u.div(pw)), ly = fract(y.sub(5.6).div(ph0)), on = smoothstep(.20, .24, min(min(lx, lx.oneMinus()).mul(pw), min(ly, ly.oneMinus()).mul(ph0)));
-        const s0 = vec2(ix.mul(3.1).add(seed.mul(517)).add(floor(W.mul(3))), iy.mul(5.3)), sc = floor(U.time.div(9).add(h1(s0).mul(9))), c0 = h1(s0.add(sc.mul(1.7))), k = floor(c0.mul(16)), as = pw.div(ph0), fit = vec2(min(as.mul(1.45), 1), clamp(float(1.4).div(as), .62, 1)), zoom = fract(U.time.div(9).add(h1(s0).mul(9))).mul(.06).add(.9), q = vec2(lx.sub(.5), float(.5).sub(ly)).mul(fit).mul(zoom).add(.5), gs = fit.div(vec2(pw, ph0.negate())).mul(.25).mul(zoom);
-        const img = texture(ads, vec2(k.mod(4), floor(k.div(4))).add(clamp(q, .004, .996)).div(4)).grad(px_.mul(gs), py_.mul(gs)).rgb, led = smoothstep(.02, .25, max(fract(u.mul(16)).sub(.5).abs(), fract(y.mul(16)).sub(.5).abs()).oneMinus().sub(.5)), dot_ = mix(1, led, smoothstep(.025, .008, fwidth(y)).mul(.5));
-        emi.assign(mix(emi.mul(.4), img.mul(dot_).mul(mix(.55, 1.9, U.night)), on)); col.assign(mix(vec3(.03), vec3(.012), on)); rough.assign(.45); nor.assign(N);
-      });
       emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); // street-lamp spill + bounce
       If(back, () => { col.assign(base.mul(md).mul(.8)); rough.assign(.9); emi.assign(vec3(0)); nor.assign(N.negate()); });
     });

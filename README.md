@@ -24,6 +24,8 @@ uv run python pipeline/export_raw.py
 node pipeline/pack.mjs
 uv run python pipeline/build_looks.py    # landmark finishes
 uv run python pipeline/build_signs.py    # street-name signs
+uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
+uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 npm run dev
 ```
 `npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
@@ -37,7 +39,7 @@ npm run dev
 | Overture Maps buildings | New Jersey buildings | ODbL |
 | Canopy height map, Meta and World Resources Institute | position and height of park trees | CC BY 4.0 |
 | Natural Earth 10 m land | coastline beyond the mapped area | public domain |
-| Poly Haven | surface textures | CC0 |
+| Poly Haven | surface textures, product and landscape pictures in the billboards | CC0 |
 
 City data is provided by the City of New York without warranty; this project is not affiliated with the City.
 
