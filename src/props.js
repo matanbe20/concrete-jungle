@@ -39,7 +39,7 @@ export class Props {
       if (o.props) { const a = new Float32Array(o.props), L = [[], [], [], []]; for (let i = 0; i < a.length; i += 6) { const s = a[i + 5]; L[a[i]]?.push(W([a[i + 1], a[i + 2], a[i + 3], a[i + 4], s, s, s])); } ['tank', 'hvac', 'ac', 'vent'].forEach((n, i) => pools.add(t.key, n, L[i])); }
       const rd = (k, f) => { if (!o[k]) return []; const n = h.b[k].c, a = new Float32Array(o[k]), L = []; for (let i = 0; i < a.length; i += n) L.push(f(a.subarray(i, i + n))); return L; };
       pools.add(t.key, 'lamp', rd('lamps', a => W([a[0], a[1], a[2], a[3], 1, 1, 1]))); pools.add(t.key, 'sig', rd('sig', a => W([a[0], a[1], a[2], a[3], 1, 1, a[4] / 5.2])));
-      const T = [[], []]; rd('trees', a => { const H = a[5] || Math.min(24, 4.2 + a[3] * .52), w = a[4] === 2 ? .72 : 1.08; T[a[4] === 4 ? 1 : 0].push(W([a[0], a[1] - .1, a[2], fr(a[0] * 7.1 + a[2]) * 6.28, H * w, H, H * w])); }); pools.add(t.key, 'tree', T[0]); pools.add(t.key, 'conifer', T[1]);
+      const T = [[], []]; rd('trees', a => { const H = a[5] || Math.min(24, 4.2 + a[3] * .52), w = (a[4] === 2 ? .72 : 1.08) * (a[5] ? 1.3 : 1); T[a[4] === 4 ? 1 : 0].push(W([a[0], a[1] - .1, a[2], fr(a[0] * 7.1 + a[2]) * 6.28, H * w, H, H * w])); }); pools.add(t.key, 'tree', T[0]); pools.add(t.key, 'conifer', T[1]);
     });
     this.G = G; this.paint = paint;
   }

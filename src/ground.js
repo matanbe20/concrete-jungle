@@ -21,7 +21,7 @@ export function groundMaterial(tex) {
     }).ElseIf(c.lessThan(2.5), () => { col.assign(vec3(.27, .26, .245).mul(lay(4, 3.4)).mul(n1.mul(.2).add(1))); })
       .ElseIf(c.lessThan(3.5), () => { const t = lay(6, 2.8), g = mix(vec3(.060, .105, .026), vec3(.12, .145, .045), n1.mul(.5).add(.5)); col.assign(mix(g, vec3(.17, .135, .075), U.leaf.oneMinus().mul(.55)).mul(t.g.mul(.6).add(.4)).mul(n2.mul(.3).add(1))); rough.assign(.95); })
       .ElseIf(c.lessThan(4.5), () => { col.assign(vec3(.23, .222, .21).mul(lay(0, 2.4))); })
-      .ElseIf(c.lessThan(5.5), () => { col.assign(mix(vec3(.10, .20, .15), vec3(.28, .15, .10), step(0, n3)).mul(lay(4, 3))); })
+      .ElseIf(c.lessThan(5.5), () => { col.assign(mix(vec3(.105, .15, .125), vec3(.13, .135, .14), smoothstep(-.3, .3, n3)).mul(lay(4, 3))); })
       .ElseIf(c.lessThan(6.5), () => { const w = smoothstep(-.75, .1, n2.add(mx_noise_float(P.xz.mul(5)).mul(.5))); col.assign(mix(vec3(.16), vec3(.66, .66, .64), w)); rough.assign(.6); k.assign(.2); })
       .ElseIf(c.lessThan(7.5), () => { col.assign(vec3(.62, .40, .06).mul(n2.mul(.2).add(1))); rough.assign(.6); k.assign(.2); })
       .ElseIf(c.lessThan(8.5), () => { col.assign(vec3(.30, .295, .28).mul(lay(2, 2.6))); })
@@ -30,6 +30,7 @@ export function groundMaterial(tex) {
       .ElseIf(c.lessThan(11.5), () => { col.assign(vec3(.05, .28, .36)); rough.assign(.08); k.assign(0); })
       .ElseIf(c.lessThan(12.5), () => { col.assign(vec3(.34, .10, .07)); })
       .ElseIf(c.lessThan(13.5), () => { col.assign(vec3(.018, .032, .026)); rough.assign(.07); k.assign(0); const w = vec2(mx_noise_float(P.xz.mul(1.3).add(U.time.mul(.6))), mx_noise_float(P.xz.mul(1.7).sub(U.time.mul(.5)))); bx.assign(vec3(w.mul(.05), 1)); k.assign(1); })
+      .ElseIf(c.greaterThan(14.5), () => { col.assign(vec3(.30, .20, .125).mul(lay(4, 2.6)).mul(n1.mul(.15).add(1))); rough.assign(.95); })
       .Else(() => { col.assign(vec3(.20, .185, .165).mul(n1.mul(.3).add(1))); });
     const flat = smoothstep(.5, .9, n0.y), pud = smoothstep(.05, .35, n1.add(n2.mul(.25))).mul(U.wet).mul(flat);
     col.mulAssign(mix(1, .5, U.wet.mul(flat))); rough.assign(mix(mix(rough, .32, U.wet.mul(flat).mul(.8)), .03, pud));
@@ -39,11 +40,14 @@ export function groundMaterial(tex) {
   m.colorNode = surf(); m.roughnessNode = rough; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.6).add(vec3(1, .8, .65).mul(.010))).add(col.mul(tsGlow()).mul(U.night)); return m;
 }
 // harbour and rivers: sum of moving noise gradients, physically plausible Fresnel from the standard material
-export function waterMesh() {
+export function waterMesh(coast) {
   const m = new THREE.MeshStandardNodeMaterial(); const g = new THREE.CircleGeometry(60000, 96).rotateX(-Math.PI / 2);
   const s = Fn(([p, t]) => { const e = .35, f = q => mx_noise_float(q.mul(.045).add(t.mul(.05))).mul(1.5).add(mx_noise_float(q.mul(.16).sub(t.mul(.11))).mul(.55)).add(mx_noise_float(q.mul(vec2(.55, .7)).add(t.mul(.3))).mul(.16)), h = f(p); return vec2(f(p.add(vec2(e, 0))).sub(h), f(p.add(vec2(0, e))).sub(h)).div(e); });
   const P = positionWorld, d = cameraPosition.sub(P).length(), fade = float(1).div(d.mul(.0011).add(1));
   const grad = s(P.xz, U.time).mul(fade).mul(.55); m.normalNode = normalize(cameraViewMatrix.mul(vec4(grad.x.negate(), 1, grad.y.negate(), 0)).xyz);
-  m.colorNode = mix(vec3(.018, .034, .036), vec3(.035, .050, .045), mx_noise_float(P.xz.mul(.0021)).mul(.5).add(.5)); m.roughnessNode = mix(float(.34), float(.10), fade); m.metalness = 0;
+  // beyond the mapped region the plane carries the real coarse coastline, so the far horizon is land where there is land
+  const o = max(max(P.x.add(6030).negate(), P.x.sub(7390)), max(P.z.add(15430).negate(), P.z.sub(8190))), ld = smoothstep(.35, .65, texture(coast, P.xz.add(64000).div(128000)).r).mul(smoothstep(0, 60, o));
+  const sea = mix(vec3(.018, .034, .036), vec3(.035, .050, .045), mx_noise_float(P.xz.mul(.0021)).mul(.5).add(.5)), soil = mix(vec3(.10, .115, .07), vec3(.20, .19, .17), mx_noise_float(P.xz.mul(.0016)).mul(.5).add(mx_noise_float(P.xz.mul(.009)).mul(.35)).add(.5).clamp(0, 1));
+  m.normalNode = normalize(cameraViewMatrix.mul(vec4(grad.x.negate().mul(ld.oneMinus()), 1, grad.y.negate().mul(ld.oneMinus()), 0)).xyz); m.colorNode = mix(sea, soil, ld); m.roughnessNode = mix(mix(float(.34), float(.10), fade), 1, ld); m.metalness = 0;
   const w = new THREE.Mesh(g, m); w.position.y = -.9; w.receiveShadow = true; w.frustumCulled = false; w.name = 'water'; return w;
 }

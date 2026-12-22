@@ -4,7 +4,7 @@ import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
 from config import *
 TS, CELL = 512, 8
-CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead".split())}
+CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt".split())}
 _dem = None
 def Z(x, y):
     global _dem
@@ -85,7 +85,7 @@ def streets(b, box, m, rng):
             if not x: continue
             o = [(np.asarray(k) - q) @ n for k in x[0].coords]; lo, hi = min(o), max(o); W = hi - lo; off = (lo + hi) / 2
             if W < 3 or W > 45: continue
-            graph.append(dict(p=[[round(float(v), 1) for v in k] for k in c], d=dr, l=lanes, k=park, w=round(W, 1), o=round(off, 1), t=typ, s=int(float(p.get("posted_speed") or 25)), n=p.get("full_street_name")))
+            graph.append(dict(p=[[round(float(v), 1) for v in k] for k in c], d=dr, l=lanes, k=park, w=round(W, 1), o=round(off, 1), t="P" if (p.get("full_street_name") or "") in ("WEST DR", "EAST DR", "CENTER DR", "TERRACE DR", "CENTRAL PARK GREAT HL") else typ, s=int(float(p.get("posted_speed") or 25)), n=p.get("full_street_name")))
             if typ not in "12": continue
             ln = c[-1] - c[0]; straight = np.linalg.norm(ln) > .985 * L
             ends = []
@@ -130,7 +130,7 @@ def tile(key):
     road = safe(shapely.intersection, clip("road", box), land) if not land.is_empty else land
     left = safe(shapely.difference, land, road); parts = []
     lakes = clip("lake", box); left = safe(shapely.difference, left, lakes)
-    for k in ("pool", "track", "path", "court", "grass"):
+    for k in ("pool", "track", "path", "court", "dirt", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
     drape(m, road, "road", Z, cells, tree)
@@ -184,19 +184,32 @@ def park_trees(parks, street):
         x0, y1, W, H = -6000, 15500, 13500, 23500; tr = from_origin(x0 + OX, y1 + OY, 1, 1); a = np.zeros((H, W), "f4")
         reproject(r.read(1).astype("f4"), a, src_transform=r.transform, src_crs=r.crs, dst_transform=tr, dst_crs=CRS, resampling=Resampling.bilinear)
     tl = from_origin(x0, y1, 1, 1); ras = lambda g: rasterio.features.rasterize(((q, 1) for q in g), (H, W), transform=tl, dtype="u1").astype(bool)
-    ok = ras(parks) & ~ras([q for k in ("road", "court", "pool", "track", "lake", "water", "path") for q in S[k][1]])
+    ok = ras(parks) & ~ras([q for k in ("road", "court", "dirt", "pool", "track", "lake", "water", "path") for q in S[k][1]])
     fp = [json.loads(l) for l in __import__("gzip").open(RAW / "footprints.ndjson.gz", "rt", encoding="utf8")]; ok &= ~ras([q for q in local(shapely.from_geojson([json.dumps(f["geometry"]) for f in fp if f["geometry"] and str(f["properties"]["bin"])[0] == "1"]))])
-    s = nd_.gaussian_filter(a, 1.1); pk = (s == nd_.maximum_filter(s, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2)) & (s > 2.6) & ok
-    r_, c_ = np.nonzero(pk); P = np.column_stack([x0 + c_ + .5, y1 - r_ - .5]); h = np.minimum(nd_.maximum_filter(a, 3)[r_, c_] * 1.12, 27); far = cKDTree(street).query(P)[0] > 4.5; P, h = P[far], h[far]
+    s = nd_.gaussian_filter(a, .8); q = 6; h6, w6 = H // q, W // q; B = np.where(ok, s, 0)[:h6 * q, :w6 * q].reshape(h6, q, w6, q).transpose(0, 2, 1, 3).reshape(h6, w6, -1); m = B.argmax(2); v = B.max(2); u = np.argwhere(v > 3); o = u[np.argsort(-v[u[:, 0], u[:, 1]])]
+    # closed canopy has no separate peaks: take the tallest free pixel of every 6 m cell, tallest first, and keep crowns 4.5 m apart
+    r_, c_ = o[:, 0] * q + m[o[:, 0], o[:, 1]] // q, o[:, 1] * q + m[o[:, 0], o[:, 1]] % q; tr_ = cKDTree(np.column_stack([r_, c_])); keep = np.ones(len(o), bool)
+    for i in range(len(o)):
+        if keep[i]:
+            for j in tr_.query_ball_point((r_[i], c_[i]), 4.5):
+                if j > i: keep[j] = False
+    r_, c_ = r_[keep], c_[keep]
+    # (s == nd_.maximum_filter(s, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2)) & (s > 2.6) & ok
+    P = np.column_stack([x0 + c_ + .5, y1 - r_ - .5]); h = np.minimum(nd_.maximum_filter(a, 3)[r_, c_] * 1.12, 27); far = cKDTree(street).query(P)[0] > 4.5; P, h = P[far], h[far]
     g = np.random.default_rng(5).choice([0, 1, 1, 1, 3, 2, 4], len(P), p=[.2, .2, .2, .15, .12, .08, .05]); print("park trees", len(P), "median height", np.median(h).round(1), flush=True)
     return np.column_stack([P, h * 1.6, g, h])
 def setup():
     global S; S = {}; codes = lambda P, k, v: np.array([str(p.get(k)) in v for p in P])
     def reg(n, g): g = np.array([x for x in g if not x.is_empty], object); S[n] = (STRtree(g), g)
-    g, P = load("roadbed"); c = np.array([p["sub_code"] for p in P]); reg("road", g[np.isin(c, ["350000", "350010"])]); reg("inter", g[c == "350010"]); reg("deck", g[c == "350020"])
+    g, P = load("roadbed"); c = np.array([p["sub_code"] for p in P]); sp = np.array([(*f["geometry"]["coordinates"][:2], float(f["properties"]["elevation"]) * FT) for f in nd("spots") if f["properties"]["sub_code"] == "300020"]); x, y = to_m.transform(sp[:, 0], sp[:, 1]); xy = np.column_stack([x - OX, y - OY]); S["bspot"] = (STRtree(shapely.points(xy)), xy, sp[:, 2])
+    # a roadbed whose surveyed bridge points stand well above the terrain is a bridge deck, not a street on the ground
+    lift = sp[:, 2] - Z(xy[:, 0], xy[:, 1]); hi = np.zeros(len(g), bool)
+    for i in np.nonzero(c == "350000")[0]:
+        k = S["bspot"][0].query(g[i], predicate="intersects"); hi[i] = len(k) > 1 and np.median(lift[k]) > 4
+    print("elevated roadbeds", hi.sum(), flush=True); reg("road", g[np.isin(c, ["350000", "350010"]) & ~hi]); reg("inter", g[c == "350010"]); reg("deck", g[(c == "350020") | hi])
     g, P = load("sidewalk"); reg("sidewalk", g)
     g, P = load("parks"); c = np.array([p["sub_code"] for p in P]); land = np.isin(c, ["498000", "498500", "495000"]); PK = g[land]; paved = np.array([p.get("landuse") == "Triangle/Plaza" for p in P]); reg("grass", g[land & ~paved])
-    reg("court", g[np.isin(c, ["491000", "491010", "491020", "491030", "491040", "491050", "491060", "491070", "490000", "490010", "490020"])]); reg("pool", g[c == "496000"]); reg("track", g[c == "497000"])
+    reg("court", g[np.isin(c, ["491000", "491010", "491020", "491030", "491040", "491050", "491060", "491070"])]); reg("dirt", g[np.isin(c, ["490000", "490010", "490020"])]); reg("pool", g[c == "496000"]); reg("track", g[c == "497000"])
     g, P = load("hydro"); c = np.array([p["feat_code"] for p in P]); big = np.isin(c, ["2620", "2660"]); reg("water", g[big]); reg("lake", g[~big & (c != "2650")])
     g, P = load("hydrostruct"); reg("pier", g[np.array([p["feat_code"] == "2800" for p in P])])
     E = json.load(open(RAW / "osm_street.json", encoding="utf8"))["elements"]; T = STRtree(PK); paths, sg = [], []
@@ -208,7 +221,6 @@ def setup():
     S["signals"] = STRtree(local(shapely.points(np.array(sg))))
     g, P = load("centerline"); k = [i for i, p in enumerate(P) if p["rw_type"] in ("1", "2", "3", "9") and p.get("trafdir") in ("FT", "TF", "TW") and p.get("status") == "2"]
     L = [(q, P[i]) for i in k for q in shapely.get_parts(shapely.line_merge(g[i]))]; G = np.array([a for a, _ in L], object); S["center"] = (STRtree(G), G, [b for _, b in L])
-    sp = [(*f["geometry"]["coordinates"], float(f["properties"]["elevation"]) * FT) for f in nd("spots") if f["properties"]["sub_code"] == "300020"]; sp = np.array(sp); x, y = to_m.transform(sp[:, 0], sp[:, 1]); xy = np.column_stack([x - OX, y - OY]); S["bspot"] = (STRtree(shapely.points(xy)), xy, sp[:, 2])
     GEN = [("Platanus", 0), ("Quercus", 1), ("Ulmus", 1), ("Ginkgo", 2), ("Pyrus", 2), ("Gleditsia", 3), ("Pinus", 4), ("Picea", 4), ("Acer", 0), ("Prunus", 2)]; Q = []
     for r in nd("treepoints"):
         c = r["location"]["coordinates"]; s = r.get("genusspecies") or ""; Q.append((c[0], c[1], min(60, float(r.get("dbh") or 6)), next((v for a, v in GEN if s.startswith(a)), 1)))

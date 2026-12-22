@@ -28,7 +28,25 @@ A pipeline bug in round g silently dropped 2,692 buildings. The accuracy test ca
 
 Midtown tiles only (25). JS heap 164-232 MB.
 
+## Milestone 3: whole island (in progress)
+- 367 detailed tiles, 45,164 Manhattan buildings; far layer for all of Manhattan; 134,376 simplified buildings in the other boroughs and New Jersey; real coastline to the horizon.
+- Surveyed bridge decks, with towers and cables for the Brooklyn, Manhattan, Williamsburg, George Washington, Triborough and Queensboro bridges.
+- 81,263 park trees from the canopy height map. Central Park drives are car-free.
+- Flying and walking with collision, brought forward from milestone 4 (10 checks with real input).
+- Fixed: a tile that unloaded and loaded again crashed the animation loop. Fixed: dropped tiles leaked 540-790 MB per round trip of the island. Now 337 MB heap and 633 MB GPU, flat over three round trips (`tests/test_roam.mjs`).
+
+### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
+| View | fps | median ms | 99 % ms | draw calls | M triangles |
+|---|---|---|---|---|---|
+| Top of the Rock | 129 | 7.6 | 9.1 | 999 | 22.0 |
+| Fifth Avenue (36th) | 113 | 8.9 | 9.7 | 964 | 26.1 |
+| Times Square, night | 102 | 9.7 | 12.8 | 1103 | 28.9 |
+| Central Park | 102 | 9.7 | 10.5 | 1226 | 25.5 |
+| Brooklyn Bridge | 127 | 7.8 | 8.8 | 552 | 10.8 |
+
+About 40 % slower than the Midtown-only build. **A mid-range card would probably miss 60 fps at 1440p; not measured.** Draw calls and shadow passes are the first things to cut.
+
 ## Still open
-- Whole island, surrounding boroughs and New Jersey, bridges, islands, Central Park, hand-detailed landmarks
-- Walking with collision, tour, search, picking, controls, quality presets
-- Long-flight memory test, WebGL2 fallback (never run)
+- Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
+- Address search and building info, cinematic tour, time and weather panel, quality presets
+- Performance work, WebGL2 fallback (never run)
