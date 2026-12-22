@@ -15,7 +15,7 @@ def thash(v): # three.js hash()
 S = pickle.load(open(WORK / "tiles_state.pkl", "rb"))
 BAY = np.array([2.15, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45]); SILL = np.array([.20, .24, .24, .16, .05, .27, .22, .07, .20, .18, .165, .16, .22])
 
-def buildings():
+def buildings(then=None):
     q = np.load(WORK / "buildings.npz"); V, N, D, vo, Ix, io = q["V"], q["N"], q["D"], q["vo"], q["I"], q["io"]; A = json.loads((WORK / "buildings.json").read_text()); T = np.fromfile(OUT / "buildings.bin", "<f4").reshape(-1, 12); assert len(T) == len(A)
     b = np.repeat(np.arange(len(A)), np.diff(vo)); w = (np.abs(N[:, 2]) < .3) & (D[:, 1] > 2.2); v, n, d, b = V[w].astype("f8"), N[w].astype("f8"), D[w].astype("f8"), b[w]; n = n[:, :2] / np.linalg.norm(n[:, :2], axis=1)[:, None]; t = np.column_stack([-n[:, 1], n[:, 0]]); o = v[:, :2] - t * d[:, :1]
     key = np.column_stack([b, np.round(o * 2), np.round(n * 20), np.round(d[:, 1] * 4), np.round(d[:, 2] * 2)]).astype("i8"); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); zmin = np.full(len(first), 1e9); np.minimum.at(zmin, inv, v[:, 2])
@@ -58,6 +58,7 @@ def buildings():
     big = np.zeros(m, bool); od = np.lexsort((-W, b)); fb = np.concatenate([[True], b[od][1:] != b[od][:-1]]); big[od[fb]] = True
     i = np.nonzero(big & (use < 1.5) & (fl >= 9) & (W > 12) & (r[:, 3] < .55) & np.isin(st, [2, 5, 1, 8]) & (bl < g + 2))[0]; e = P(i, W[i] / 2); put("canopy", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], 1, 1, 1, r[i, 4])
     i = np.nonzero(big & (st == 0) & (use < 1.5) & (ret < .5) & (fl >= 3) & (fl <= 6) & (W > 4) & (W < 9.5) & (bl < g + 2) & (yr < 1925))[0]; e = P(i, np.where(r[i, 5] < .85, .5, k[i] - .5) * bw[i]); put("stoop", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], np.clip(bw[i] / 2.15, .8, 1.15), 1, 1, seed[i])
+    if then: then(locals())
 
 import washington; FOUNTAIN = washington.disc(washington.R + 1)  # modelled by hand
 def parks():

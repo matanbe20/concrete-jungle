@@ -47,6 +47,17 @@ for (A, B), Q in C.items():
         i, j = max(((i, j) for i in range(len(grp)) for j in range(i, len(grp))), key=lambda k: np.hypot(grp[k[0]][0] - grp[k[1]][0], grp[k[0]][1] - grp[k[1]][1]))
         for k in {i, j}:
             x, y, u, v = grp[k]; T[f"{int(x // TS)}_{int(y // TS)}"].append([round(float(x), 2), round(float(y), 2), *[round(float(w), 3) for w in u], names.setdefault(A, len(names)), *[round(float(w), 3) for w in v], names.setdefault(B, len(names))]); n += 1
+# second names: Korea Way, and the Chinese names OpenStreetMap maps in Chinatown (the city's bilingual signs)
+KW = names.setdefault("Korea Way  한국타운", len(names)); inv = list(names); more = 0
+ZH = {"Mott St": "勿街", "Bayard St": "擺也街", "Mulberry St": "摩比利街", "Canal St": "堅尼街", "Elizabeth St": "伊利沙白街", "Eldridge St": "愛烈治街", "Bowery": "包厘"}
+for L in T.values():
+    for s in L:
+        A, B = inv[s[4]], inv[s[7]]
+        if "W 32 St" in (A, B) and {A, B} & {"5 Av", "Broadway"}: s.append([int(B == "W 32 St"), KW]); more += 1
+        if -1240 < s[0] < -430 and -3900 < s[1] < -3270:
+            for i, n_ in ((4, A), (7, B)):
+                if n_ in ZH: s[i] = names.setdefault(f"{n_}  {ZH[n_]}", len(names)); more += 1
+print("second names", more)
 (OUT / "signs.json").write_text(json.dumps(dict(names=list(names), tiles=T), separators=(",", ":")), encoding="utf8")
 print("signs", n, "names", len(names), "kB", (OUT / "signs.json").stat().st_size // 1024, round(time.time() - t0, 1)); print(list(names)[:60])
 for want in (("5 Av", "E 42 St"), ("7 Av", "W 47 St"), ("Broadway", "Wall St"), ("5 Av", "E 50 St")): print(want, [(s[0], s[1]) for L in T.values() for s in L if {list(names)[s[4]], list(names)[s[7]]} == set(want)])

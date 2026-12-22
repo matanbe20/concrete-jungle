@@ -111,7 +111,9 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Washington Square: the arch modelled by hand at its published size and walkable underneath, fountain with steps and jets, paving everywhere that is not a mapped lawn (`src/washington.js`, `pipeline/washington.py`, `tests/test_washington.mjs`).
 - Glass towers no longer turn into flat pale blue boxes from afar: walls with stone or metal piers and bands besides all-glass ones, mottled panes, machinery floors; 36 well-known towers have their real finish (`pipeline/build_looks.py`), One Vanderbilt among them.
 - Brooklyn, Manhattan and George Washington Bridges modelled by hand on their surveyed road heights (`src/crossings.js`, `pipeline/bridges.py`, `tests/test_bridges.mjs`): towers, cables, stays, trusses, anchorages and approaches; walkable promenade and walkways, moving traffic. Roadways that the survey had but the tiles laid on the ground are raised again.
-- Next, as requested: Chinatown and Koreatown; Trump Tower, Billionaires' Row and Macy's at Herald Square.
+- Chinatown and Koreatown (`src/quarters.js`, `pipeline/build_quarters.py`, `pipeline/quarters_osm.py`, `tests/test_quarters.mjs`): about 1,200 Chinese and Korean signs on the surveyed shop walls, trades from the shops OpenStreetMap maps, lanterns over Mott, Pell, Doyers and Bayard Streets, Kimlau War Memorial, statues of Lin Zexu, Confucius and Sun Yat-sen, bilingual street signs and Korea Way, more people.
+- Shop windows everywhere show goods and posters. Fixed: cars and people near the edge of a map tile could float until the next tile had loaded.
+- Next, as requested: Trump Tower, Billionaires' Row and Macy's at Herald Square.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
 
 ## Still open
