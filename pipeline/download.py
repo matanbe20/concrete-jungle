@@ -138,6 +138,8 @@ GROUPS = {
            lambda: bulk("citygml", "https://s-media.nyc.gov/agencies/oti/DA_WISE_GML.zip")],
  "nyc": [lambda: socrata("footprints", "5zhs-2jue", bbox=CONTEXT),
          lambda: socrata("pluto", "64uk-42ks", "borocode='1'", geo=False, select="bbl,address,bldgclass,landuse,numfloors,yearbuilt,yearalter1,yearalter2,numbldgs,histdist,landmark,bldgarea,retailarea,officearea,resarea,unitsres,latitude,longitude")],
+ "find": [lambda: socrata("addresses", "uf93-f8nk", "boroughcode='1'", page=50000),
+         lambda: socrata("places", "t95h-5fsr", "boroughcode='1'")],
  "streets": [lambda: socrata("centerline", "inkn-q76z", bbox=M),
          lambda: socrata("roadbed", "i36f-5ih7", bbox=M, page=5000),
          lambda: socrata("sidewalk", "52n9-sdep", bbox=M, page=5000),

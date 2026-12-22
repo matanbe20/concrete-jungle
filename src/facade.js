@@ -34,6 +34,7 @@ export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32
 export function facadeMaterial(tex, table) {
   const shops = shopSigns();
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  const chosen = varying(step(abs(attribute('p4', 'vec4').w.mul(32767).round().add(32767).sub(U.pick)), .5)).setInterpolation('flat', 'either').mul(U.pickA); // the building the visitor searched for or clicked
   const pw = attribute('p4', 'vec4'), id = pw.w.mul(32767).round().add(32767), tx = int(id.mod(256)).mul(3), ty = int(floor(id.div(256)));
   const A = varying(textureLoad(table, ivec2(tx, ty)), 'vA').setInterpolation('flat', 'either'), B = varying(textureLoad(table, ivec2(tx.add(1), ty)), 'vB').setInterpolation('flat', 'either'), C = varying(textureLoad(table, ivec2(tx.add(2), ty)), 'vC').setInterpolation('flat', 'either');
   const uv = attribute('fuv', 'vec4').mul(65535 / 64), u = varying(uv.x, 'vu'), W = varying(uv.y, 'vW'), wt = varying(uv.z.sub(32), 'vt'), blind = varying(uv.w.sub(32), 'vbl');
@@ -143,6 +144,7 @@ export function facadeMaterial(tex, table) {
       const cu = select(look.greaterThan(4.5), smoothstep(221, 223, ly), select(look.greaterThan(3.5), smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
       col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()).add(col.mul(U.night).mul(select(look.greaterThan(4.5), smoothstep(190, 235, ly).mul(1.1), select(look.greaterThan(3.5), smoothstep(110, 215, ly).mul(.95), 0))).mul(vec3(1, .88, .68)))); // floodlit crowns
     });
+    col.assign(mix(col, vec3(1, .50, .10), chosen.mul(.6))); emi.addAssign(vec3(1, .46, .10).mul(chosen).mul(mix(float(.16), .05, U.night)));
     return vec4(col, 1);
   });
   m.colorNode = surf(); m.roughnessNode = rough; m.metalnessNode = metal; m.emissiveNode = emi; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz);

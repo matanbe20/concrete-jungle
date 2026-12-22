@@ -54,6 +54,8 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - St. Patrick's Cathedral: hand-built on the surveyed plan (`src/cathedral.js`, checked by `tests/test_cathedral.mjs`): openwork spires, rose window, tracery, buttresses, slate roofs, floodlit at night. Tower stage heights and ornament are approximations; the surveyed block still handles collision.
 - Speed with the cathedral: Top of the Rock 267 fps, Fifth Avenue 233, Times Square at night 214, W 46 St 230. A mid-range GPU is still unmeasured.
 
+- Search and building cards: every city address point and 5,447 named places; flies to a clear view, tints the building, shows height, floors, year, use and other addresses; "Stand outside" drops to the pavement; clicking any building identifies it (`src/find.js`, `tests/test_find.mjs`, `tests/test_places.py`).
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|

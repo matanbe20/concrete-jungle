@@ -23,6 +23,7 @@ uv run python pipeline/build_lampmap.py
 uv run python pipeline/export_raw.py
 node pipeline/pack.mjs
 uv run python pipeline/build_looks.py    # landmark finishes
+uv run python pipeline/build_find.py     # address search
 uv run python pipeline/build_signs.py    # street-name signs
 uv run python pipeline/build_night.py    # street-lamp points, lamp map, skyline map
 uv run python pipeline/people_download.py && node pipeline/people.mjs   # pedestrians
@@ -30,12 +31,12 @@ uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
 uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 npm run dev
 ```
-`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
+`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
 
 ## Data and licences
 | Source | Used for | Terms |
 |---|---|---|
-| NYC Open Data: building footprints, 3-D Building Model, PLUTO, centerlines, roadbed, sidewalks, parks, hydrography, elevation points, Forestry Tree Points | buildings, streets, ground, trees | NYC Admin Code 23-502 and 23-504: no licence required, no warranty. The data here has been reprojected, cleaned and simplified |
+| NYC Open Data: building footprints, 3-D Building Model, PLUTO, centerlines, roadbed, sidewalks, parks, hydrography, elevation points, Forestry Tree Points, AddressPoint, CommonPlace | buildings, streets, ground, trees | NYC Admin Code 23-502 and 23-504: no licence required, no warranty. The data here has been reprojected, cleaned and simplified |
 | USGS 3DEP 1 m elevation | terrain | public domain |
 | OpenStreetMap | newer tower shapes, signals, paths, bridges | © OpenStreetMap contributors, ODbL |
 | Overture Maps buildings | New Jersey buildings | ODbL |
@@ -56,7 +57,10 @@ City data is provided by the City of New York without warranty; this project is 
 - Park trees stand where a 1 m canopy height map shows canopy, one per roughly 5 m, so positions within dense woods and all park tree species are approximate.
 - Bridge towers use OpenStreetMap positions and heights and decks use surveyed heights, but tower detailing, cables and trusses are simplified. The New Jersey half of the George Washington Bridge deck is estimated. No traffic runs on the bridges yet.
 - Street lamps are placed at regular spacing along real curbs, not at surveyed positions. Cars and people are simulated.
+- Search covers the city's address points (62,991 of 63,245; the others are duplicates, have no house number, or belong to a building that is not in the model). Year built, floors and use come from tax records, which are approximate for older buildings. Social-service listings are left out of the place names on purpose.
 
 ## Moving around
+
+Press / or use the box at the top left to find an address or place. Click any building to see its height, floors, year built and use.
 
 Click the city and move the mouse (or drag) to look; Esc frees the mouse. WASD or the arrow keys move, Shift is faster, E and Q go up and down, the wheel sets flying speed. F switches between flying and walking at street level, 1 to 5 jump to viewpoints, `[` and `]` change the time of day. On a touch screen, one finger looks and two fingers move. `node tests/test_controls.mjs` checks this with real input (dev server running).

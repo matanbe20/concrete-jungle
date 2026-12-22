@@ -37,5 +37,4 @@ _l = lambda P: shapely.LineString([(x - OX, y - OY) for x, y in (to_m.transform(
 bow = shapely.union(_l([(-73.98665, 40.75560), (-73.98455, 40.76095)]), _l([(-73.98735, 40.75605), (-73.98305, 40.76190)])).buffer(62)
 ts = {i for i, a in enumerate(A) if a["h"] > 9 and bow.distance(shapely.Point(a["x"], a["n"])) < .45 * a["area"] ** .5}; print("Times Square frontage buildings", len(ts))
 T = np.array([[a["g"], a["top"], a["fl"], a["st"], a["y"], rng.random(), a["r"], 5 if a["bin"] == 1022621 or (i in ts and a["area"] < 900 and a["h"] > 90) else 4 if i in ts else {"1": 1, "2": 1, "3": 1, "4": 2, "5": 3}.get(a["u"], 0), a["base"], a["src"], a["h"], a["ang"]] for i, a in enumerate(A)], "<f4"); T.tofile(OUT / "buildings.bin")
-idx = [[a["bin"], a["a"], round(a["h"], 1), a["y"], int(a["fl"]), a["x"], -a["n"], a["e"], a["cls"], a["g"]] for a in A]
-(OUT / "search.json").write_text(json.dumps(idx, separators=(",", ":"))); print("tiles", len(tiles), "buildings", len(A))
+print("tiles", len(tiles), "buildings", len(A))

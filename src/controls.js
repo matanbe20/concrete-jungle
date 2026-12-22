@@ -5,22 +5,23 @@ export class Controls {
   constructor(app, el, ui) {
     Object.assign(this, { app, el, cam: app.cam, tiles: app.tiles, mode: 'fly', k: new Set(), mul: 1, vel: new THREE.Vector3(), ray: new THREE.Raycaster(), touch: new Map(), pinch: [0, 0] });
     const coarse = matchMedia('(pointer: coarse)').matches;
-    ui.innerHTML = `<div id="bar2"><button id="mode"></button><button id="help" aria-label="Show controls">?</button></div><div id="keys">${coarse ? '<p><b>One finger</b> look around</p><p><b>Two fingers</b> drag up or down to move forward or back, sideways to strafe</p>' : '<p><b>Click</b> then move the mouse, or <b>drag</b>, to look. <b>Esc</b> frees the mouse</p><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> faster</p><p><kbd>E</kbd> up, <kbd>Q</kbd> down, <b>wheel</b> flying speed</p><p><kbd>F</kbd> switch between flying and walking</p><p><kbd>1</kbd> to <kbd>5</kbd> jump to a viewpoint, <kbd>[</kbd> <kbd>]</kbd> time of day</p>'}</div>`;
+    ui.innerHTML = `<div id="bar2"><button id="mode"></button><button id="help" aria-label="Show controls">?</button></div><div id="keys">${coarse ? '<p><b>One finger</b> look around</p><p><b>Two fingers</b> drag up or down to move forward or back, sideways to strafe</p>' : '<p><b>Click</b> then move the mouse, or <b>drag</b>, to look. <b>Esc</b> frees the mouse</p><p><b>Click a building</b> to see what it is, <kbd>/</kbd> to search</p><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> faster</p><p><kbd>E</kbd> up, <kbd>Q</kbd> down, <b>wheel</b> flying speed</p><p><kbd>F</kbd> switch between flying and walking</p><p><kbd>1</kbd> to <kbd>5</kbd> jump to a viewpoint, <kbd>[</kbd> <kbd>]</kbd> time of day</p>'}</div>`;
     this.btn = ui.querySelector('#mode'); this.keys = ui.querySelector('#keys'); this.btn.onclick = () => { this.toggle(); this.btn.blur(); }; ui.querySelector('#help').onclick = e => { this.keys.classList.toggle('off'); e.currentTarget.blur(); }; this.label();
     let id = null, moved = 0;
     el.addEventListener('pointerdown', e => {
       if (e.pointerType === 'touch') { this.touch.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); return; }
+      app.find?.stop(); if (e.button === 0 && document.pointerLockElement === el) app.find?.click(innerWidth / 2, innerHeight / 2);
       if (e.button === 0 && document.pointerLockElement !== el) { id = e.pointerId; moved = 0; el.setPointerCapture(id); }
     });
     el.addEventListener('pointermove', e => {
       if (e.pointerType === 'touch') { const p = this.touch.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (this.touch.size === 1) this.look(-dx * 1.6, -dy * 1.6); else { this.pinch[0] = clamp(this.pinch[0] + dx / 120, -1, 1); this.pinch[1] = clamp(this.pinch[1] - dy / 120, -1, 1); } return; }
       if (document.pointerLockElement === el) this.look(e.movementX, e.movementY); else if (e.pointerId === id) { moved += Math.abs(e.movementX) + Math.abs(e.movementY); this.look(-e.movementX * 1.4, -e.movementY * 1.4); }
     });
-    const end = e => { if (e.pointerType === 'touch') { this.touch.delete(e.pointerId); if (this.touch.size < 2) this.pinch = [0, 0]; return; } if (e.pointerId === id) { id = null; if (e.type === 'pointerup' && moved < 5) el.requestPointerLock()?.catch?.(() => { }); } };
+    const end = e => { if (e.pointerType === 'touch') { this.touch.delete(e.pointerId); if (this.touch.size < 2) this.pinch = [0, 0]; return; } if (e.pointerId === id) { id = null; if (e.type === 'pointerup' && moved < 5) { app.find?.click(e.clientX, e.clientY); el.requestPointerLock()?.catch?.(() => { }); } } };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', e => { e.preventDefault(); this.mul = clamp(this.mul * Math.exp(-e.deltaY * .0012), .15, 8); }, { passive: false });
     addEventListener('keydown', e => { // physical keys, so WASD works on every keyboard layout
-      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); this.k.add(e.code); if (e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); this.k.add(e.code); if (e.repeat) return; if (/^(Key[WASDEQC]|Arrow|Space)/.test(e.code)) app.find?.stop(); if (e.code === 'Slash') { e.preventDefault(); this.k.delete(e.code); document.exitPointerLock?.(); app.find?.focus(); return; }
       if (e.code === 'KeyF') this.toggle(); const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code); if (n >= 0) { this.mode = 'fly'; this.vel.set(0, 0, 0); app.view(['topofrock', 'fifth', 'times', 'park', 'dumbo'][n]); this.label(); }
       if (e.code === 'BracketLeft' || e.code === 'BracketRight') app.set({ h: (app.state.h + (e.code === 'BracketRight' ? .5 : 23.5)) % 24 });
     });

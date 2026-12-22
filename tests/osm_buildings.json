@@ -1,0 +1,95 @@
+{
+ "source": "© OpenStreetMap contributors, ODbL; centres of building outlines",
+ "places": {
+  "Empire State Building": {
+   "lat": 40.748442,
+   "lon": -73.985659,
+   "size": [
+    115,
+    142
+   ],
+   "osm": "way/34633854"
+  },
+  "Chrysler Building": {
+   "lat": 40.751622,
+   "lon": -73.975339,
+   "size": [
+    80,
+    86
+   ],
+   "osm": "way/42500770"
+  },
+  "Flatiron Building": {
+   "lat": 40.74103,
+   "lon": -73.989686,
+   "size": [
+    60,
+    31
+   ],
+   "osm": "way/264768896"
+  },
+  "Grand Central Terminal": {
+   "lat": 40.752648,
+   "lon": -73.977275,
+   "size": [
+    148,
+    154
+   ],
+   "osm": "way/265947358"
+  },
+  "The Dakota": {
+   "lat": 40.776777,
+   "lon": -73.976154,
+   "size": [
+    85,
+    84
+   ],
+   "osm": "relation/1341944"
+  },
+  "Woolworth Building": {
+   "lat": 40.712455,
+   "lon": -74.008335,
+   "size": [
+    68,
+    73
+   ],
+   "osm": "way/75363809"
+  },
+  "Trinity Church": {
+   "lat": 40.708055,
+   "lon": -74.012216,
+   "size": [
+    60,
+    70
+   ],
+   "osm": "way/278039453"
+  },
+  "The Ansonia": {
+   "lat": 40.780153,
+   "lon": -73.982262,
+   "size": [
+    91,
+    81
+   ],
+   "osm": "way/253824514"
+  },
+  "Apollo Theater": {
+   "lat": 40.810129,
+   "lon": -73.949863,
+   "size": [
+    60,
+    59
+   ],
+   "osm": "way/271798914"
+  },
+  "Seagram Building": {
+   "lat": 40.758352,
+   "lon": -73.971977,
+   "size": [
+    74,
+    78
+   ],
+   "osm": "way/145341258"
+  }
+ }
+}
