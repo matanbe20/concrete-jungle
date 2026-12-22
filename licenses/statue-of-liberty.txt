@@ -1,0 +1,8 @@
+Statue of Liberty figure (tiles/liberty.bin)
+
+Based on "Statue Of Liberty Bronze Model" by jerryfisher
+https://sketchfab.com/3d-models/statue-of-liberty-bronze-model-5b9aa58d51624f01b9009b52379bf18a
+Licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Obtained from the Objaverse dataset.
+
+Changes: joined into one mesh, scaled to the height of the monument, reduced to two levels of detail, original texture removed, shading baked, copper and gold materials added.
