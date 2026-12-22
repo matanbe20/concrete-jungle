@@ -17,6 +17,7 @@ uv run python pipeline/download.py
 uv run python pipeline/build_dem.py
 uv run python pipeline/build_buildings.py
 uv run --with osmium python pipeline/park_download.py   # benches, fences, hydrants, rocks from OpenStreetMap
+uv run python pipeline/met.py; uv run python pipeline/library.py   # stairs and plazas -> src/*.json
 uv run python pipeline/build_tiles.py
 uv run python pipeline/build_details.py  # fire escapes, cornices, awnings, park furniture
 uv run python pipeline/build_walks.py
@@ -55,6 +56,7 @@ City data is provided by the City of New York without warranty; this project is 
 ## Known inaccuracies
 - Flatiron Building and the Metropolitan Museum's Fifth Avenue front are modelled by hand on the surveyed outline. Their carved ornament, statues and banners are approximations, and the Met's facade heights are scaled from a photograph.
 - Empire State Building: massing follows the city's 3D survey. Window bays, ornament, the entrance and the antenna's equipment are proportioned from photographs. Night colours follow a fixed list of traditional dates, not the building's actual lighting calendar.
+- New York Public Library: outline, terrace and roof heights are surveyed; the number of steps is counted from photographs, and statues, lions, ornament and banners are approximations.
 - Weather is a look, not a forecast: "New York now" sets the real time and date, not the current weather. Reflections in wet streets only show things that are on screen.
 - Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
 - Park rocks have their mapped outline but an estimated height. Some shrubs and flowers are filled in by rule inside mapped beds.

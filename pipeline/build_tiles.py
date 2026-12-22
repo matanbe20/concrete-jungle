@@ -2,7 +2,7 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met; from config import *
+import met, library; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
@@ -164,6 +164,8 @@ def tile(key):
     lakes = clip("lake", box); left = safe(shapely.difference, left, lakes)
     if key == met.TILE:
         g = safe(shapely.intersection, met.plaza(), left); left = safe(shapely.difference, left, g); met.build(m, Z, drape, cells, tree, g); P0 = met.plaza(); up0 = up; up = lambda x, y: np.where(shapely.contains_xy(P0, x, y), met.ground(x, y, Z), up0(x, y))
+    if key in library.TILES:
+        g = safe(shapely.intersection, library.region(), left); left = safe(shapely.difference, left, g); library.build(m, box, drape, cells, tree, g); P1 = library.region(); up1 = up; up = lambda x, y: np.where(shapely.contains_xy(P1, x, y), np.where(library.frame(x, y)[1] < library.EDGE, library.TER, library.walk(x, y)), up1(x, y))
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
