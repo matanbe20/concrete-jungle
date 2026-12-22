@@ -1,6 +1,6 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
-import * as THREE from 'three/webgpu';
-import { Fn, If, attribute, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
+import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js';
+import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
 import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
 //            brownstone tenement prewar castiron curtain postwar deco glassres civic industrial
@@ -28,6 +28,9 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
 }
 // Lit windows smaller than a pixel: random brightness on ever coarser groups of windows, average 1, so distant towers glitter instead of turning into flat blocks
 export const sparkle = (x, y, w, seed) => { const l = max(w.mul(2.2), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }, r = mix(at(a), at(a.add(1)), f); return r.pow(4).mul(5.5); };
+// Buildings drawn by a hand-made model instead: their surveyed block collapses to a point on the GPU but still stops walkers and clicks
+const MODELLED = [CATHEDRAL];
+export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32767).round().add(32767); let hit = id.equal(MODELLED[0]); for (const b of MODELLED.slice(1)) hit = hit.or(id.equal(b)); return select(hit, vec3(0), positionLocal); };
 export function facadeMaterial(tex, table) {
   const shops = shopSigns();
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
@@ -144,6 +147,6 @@ export function facadeMaterial(tex, table) {
   });
   m.colorNode = surf(); m.roughnessNode = rough; m.metalnessNode = metal; m.emissiveNode = emi; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz);
   m.aoNode = aoP; m.outputNode = vec4(min(output.rgb, vec3(9)), 1);
-  return m;
+  m.positionNode = shownPosition(); return m;
 }
 const oneM = x => float(1).sub(x);

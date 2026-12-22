@@ -1,5 +1,5 @@
 // Always-resident distance layer: far Manhattan, neighbouring boroughs, New Jersey and the regional ground map.
-import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, step, smoothstep, clamp, max, min, floor, fract, select, texture, positionWorld, normalGeometry, fwidth, hash, property, positionLocal, textureLoad, ivec2, int } from 'three/tsl'; import { U, BASE } from './env.js'; import { pulse, sparkle } from './facade.js'; import { lampLight } from './sky_occ.js';
+import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, step, smoothstep, clamp, max, min, floor, fract, select, texture, positionWorld, normalGeometry, fwidth, hash, property, positionLocal, textureLoad, ivec2, int } from 'three/tsl'; import { U, BASE } from './env.js'; import { pulse, sparkle, shownPosition } from './facade.js'; import { lampLight } from './sky_occ.js';
 function massing() { // simple real-size blocks: floors and bays from true dimensions, no made-up shapes
   const m = new THREE.MeshStandardNodeMaterial(), s = varying(attribute('p4', 'vec4').w).setInterpolation('flat', 'either'), uv = attribute('fuv', 'vec4').mul(65535 / 64), u = varying(uv.x), W = varying(uv.y), top = varying(uv.z.sub(32)), g = varying(uv.w.sub(32)), up = varying(normalGeometry.y); const emi = property('vec3', 'cE'), ro = property('float', 'cR');
   m.colorNode = Fn(() => {
@@ -12,7 +12,7 @@ export class Far {
   constructor(scene, tiles, facade) {
     // one texel per 512 m tile: 255 while the detailed tile is on screen, so shaders can hide the matching piece of the merged far meshes
     this.flag = new THREE.DataTexture(new Uint8Array(64 * 64), 64, 64, THREE.RedFormat); this.flag.minFilter = this.flag.magFilter = THREE.NearestFilter; this.flag.needsUpdate = true; this.flags = new Map();
-    this.facade = facade; const id = attribute('tid', 'vec4').mul(255).round(); facade.positionNode = select(textureLoad(this.flag, ivec2(int(id.x), int(id.y))).r.greaterThan(.5), vec3(0), positionLocal);
+    this.facade = facade; const id = attribute('tid', 'vec4').mul(255).round(); facade.positionNode = select(textureLoad(this.flag, ivec2(int(id.x), int(id.y))).r.greaterThan(.5), vec3(0), shownPosition());
     this.scene = scene; this.tiles = tiles; this.ctx = massing(); this.done = 0; this.total = 1; }
   async init() {
     const [j, hb, lb, far] = await Promise.all([fetch(BASE + 'tiles/ctx.json').then(r => r.json()), gun('tiles/ctx_h.bin'), gun('tiles/ctx_l.bin'), fetch(BASE + 'tiles/far.json').then(r => r.json())]); const t = await new THREE.TextureLoader().loadAsync(BASE + 'tiles/ctx.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;

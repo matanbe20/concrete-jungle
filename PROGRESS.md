@@ -51,6 +51,9 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Fixed: objects lower than about 2.4 m cast no shadow.
 - Speed with the new people and cars (same method as below): Top of the Rock 275 fps, Fifth Avenue 241, Times Square at night 214, W 46 St 234.
 
+- St. Patrick's Cathedral: hand-built on the surveyed plan (`src/cathedral.js`, checked by `tests/test_cathedral.mjs`): openwork spires, rose window, tracery, buttresses, slate roofs, floodlit at night. Tower stage heights and ornament are approximations; the surveyed block still handles collision.
+- Speed with the cathedral: Top of the Rock 267 fps, Fifth Avenue 233, Times Square at night 214, W 46 St 230. A mid-range GPU is still unmeasured.
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|
@@ -69,7 +72,6 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - `tools/cost.mjs` and `tools/profile.mjs` show where frame time goes.
 
 ## Still open
-- Requested: St. Patrick's Cathedral modelled properly (twin openwork spires, buttresses, tracery windows, pale marble); it is a plain block now
 - Night: wet-street reflections of signs and lamps in rain are still missing.
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
