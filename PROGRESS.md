@@ -35,6 +35,8 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Flying and walking with collision, brought forward from milestone 4 (10 checks with real input).
 - Fixed: a tile that unloaded and loaded again crashed the animation loop. Fixed: dropped tiles leaked 540-790 MB per round trip of the island. Now 337 MB heap and 633 MB GPU, flat over three round trips (`tests/test_roam.mjs`).
 
+- Colour and light rebalanced against a real photo of the Brooklyn Bridge view (`tools/colour.mjs`). Sky fill light was several times too strong. Darkest 1 % of the image 0.43 -> 0.22 (photo 0.03), median brightness 0.80 -> 0.50 (photo 0.46), mean saturation 0.13 -> 0.24 (photo 0.28). Shadows are still lighter than in the photo.
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps | median ms | 99 % ms | draw calls | M triangles |
 |---|---|---|---|---|---|
