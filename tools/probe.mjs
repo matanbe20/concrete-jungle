@@ -1,0 +1,11 @@
+// node tools/probe.mjs view "x,y;x,y" : what is at these pixels (1920x1080), and which objects hold the triangles
+import { chromium } from 'playwright'; const [, , v = 'fifth', pts = ''] = process.argv;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+await p.goto(`http://localhost:5178/?pr=1&v=${v}`); await p.waitForFunction(() => app?.ready, null, { timeout: 50000 }); await p.waitForTimeout(1500);
+console.log(JSON.stringify(await p.evaluate(async pts => {
+  const { THREE, cam, scene, tiles } = app, R = new THREE.Raycaster(), S = await (await fetch('/tiles/search.json')).json(), out = [], T32 = [...new Float32Array(await (await fetch('/tiles/buildings.bin')).arrayBuffer())];
+  for (const [x, y] of pts) { R.setFromCamera(new THREE.Vector2(x / 960 - 1, 1 - y / 540), cam); R.far = 6000; const h = R.intersectObjects([...tiles.T.values()].flatMap(t => t.g ? [t.g] : []), true).filter(h => h.object.visible)[0]; if (!h) { out.push([x, y, null]); continue; } let id = null; const a = h.object.geometry.attributes.p4; if (h.object.name === 'b') id = Math.round(a.getW(h.face.a) * 32767) + 32767; const n = h.face.normal.toArray().map(v => +v.toFixed(2)); out.push([x, y, h.object.name, +h.distance.toFixed(1), h.point.toArray().map(v => +v.toFixed(1)), n, id, id == null ? null : (S.b || S)[id], h.object.name === 'b' ? ['fuv u W top blind', ...(f => [f.getX(h.face.a) * 65535 / 64, f.getY(h.face.a) * 65535 / 64, f.getZ(h.face.a) * 65535 / 64 - 32, f.getW(h.face.a) * 65535 / 64 - 32].map(v => +v.toFixed(1)))(h.object.geometry.attributes.fuv), 'row', ...T32.slice(id * 12, id * 12 + 12)] : 0]); }
+  const T = {}; for (const o of scene.children) if (o.isInstancedMesh) T[o.name] = [o.count, Math.round((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3), o.visible, o.castShadow];
+  T.parkedCells = [...app.pools.T.values()].map(t => Object.entries(t).map(([k, v]) => k + v.reduce((a, c) => a + c.n, 0)).join()).slice(0, 2); T.graph = [...tiles.T.values()].filter(t => t.h).slice(0, 1).map(t => t.h.graph.slice(0, 2));
+  return { out, T };
+}, pts.split(';').filter(Boolean).map(s => s.split(',').map(Number))), null, 1)); await b.close();

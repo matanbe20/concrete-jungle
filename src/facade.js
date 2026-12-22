@@ -1,0 +1,135 @@
+// One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
+import * as THREE from 'three/webgpu';
+import { Fn, If, attribute, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
+import { output, dFdx, dFdy } from 'three/tsl'; import { posters, shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
+// per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
+//            brownstone tenement prewar castiron curtain postwar deco glassres civic industrial
+const S = {
+  bay:   [2.15, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45],
+  half:  [.255, .235, .255, .385, .475, .330, .230, .455, .260, .400, .335, .27, .235],
+  sill:  [.20, .24, .24, .16, .05, .27, .22, .07, .20, .18, .165, .16, .22],
+  head:  [.84, .80, .82, .88, .96, .80, .84, .94, .84, .86, .835, .86, .84],
+  deep:  [.24, .20, .24, .38, .05, .14, .28, .08, .40, .26, .55, .30, .24],
+  layer: [2, 0, 1, 5, 7, 1, 2, 3, 2, 4, 3, 2, 1],
+};
+const pal = [ // linear-ish wall colours; two alternates per style, blended by the building seed
+  [[.235, .125, .085], [.33, .20, .135]], [[.33, .115, .075], [.43, .27, .17]], [[.50, .40, .28], [.36, .185, .12]], [[.62, .58, .50], [.48, .43, .37]], [[.10, .115, .125], [.32, .33, .33]],
+  [[.52, .47, .40], [.36, .20, .145]], [[.55, .48, .38], [.44, .33, .235]], [[.42, .43, .43], [.17, .18, .19]], [[.58, .53, .44], [.48, .42, .34]], [[.40, .23, .155], [.50, .42, .32]], [[.66, .65, .62], [.66, .65, .62]], [[.50, .46, .39], [.50, .46, .39]], [[.60, .59, .56], [.60, .59, .56]]];
+const pick = (arr, i) => { let n = float(arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), float(arr[k]), n); return n; };
+const pickC = (arr, i) => { let n = v3(...arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), v3(...arr[k]), n); return n; };
+const h1 = Fn(([p]) => { const q = fract(p.xyx.mul(vec3(.1031, .1030, .0973))).toVar(); q.addAssign(dot(q, q.yzx.add(33.33))); return fract(q.x.add(q.y).mul(q.z)); }, { p: 'vec2', return: 'float' });
+// box-filtered periodic pulse: exact coverage at any distance, so window grids never shimmer or pop
+const ip = (t, a, b) => floor(t).mul(b.sub(a)).add(clamp(fract(t).sub(a), 0, b.sub(a)));
+const pulse = (t, a, b, w) => ip(t.add(w.mul(.5)), a, b).sub(ip(t.sub(w.mul(.5)), a, b)).div(w);
+
+export function buildingTable(buf) { // 3 RGBA32F texels per building
+  const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+}
+const seg2 = (p, a, b) => { const q = p.sub(a), d = b.sub(a); return q.sub(d.mul(clamp(dot(q, d).div(dot(d, d)), 0, 1))).length(); };
+export function facadeMaterial(tex, table) {
+  const ads = posters(), shops = shopSigns();
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  const pw = attribute('p4', 'vec4'), id = pw.w.mul(32767).round().add(32767), tx = int(id.mod(256)).mul(3), ty = int(floor(id.div(256)));
+  const A = varying(textureLoad(table, ivec2(tx, ty)), 'vA').setInterpolation('flat', 'either'), B = varying(textureLoad(table, ivec2(tx.add(1), ty)), 'vB').setInterpolation('flat', 'either'), C = varying(textureLoad(table, ivec2(tx.add(2), ty)), 'vC').setInterpolation('flat', 'either');
+  const uv = attribute('fuv', 'vec4').mul(65535 / 64), u = varying(uv.x, 'vu'), W = varying(uv.y, 'vW'), wt = varying(uv.z.sub(32), 'vt'), blind = varying(uv.w.sub(32), 'vbl');
+  const nW = varying(normalGeometry, 'vN');
+  const col = property('vec3', 'fCol'), rough = property('float', 'fR'), metal = property('float', 'fM'), emi = property('vec3', 'fE'), nor = property('vec3', 'fN'), aoP = property('float', 'fA');
+  const surf = Fn(() => {
+    const P = positionWorld, N = normalize(nW).toVar(), ground = A.x, floors = max(A.z, 1), style = A.w.round(), year = B.x, seed = B.y, retail = B.z, use = B.w, H = C.z;
+    const V = normalize(cameraPosition.sub(P)), dist = cameraPosition.sub(P).length(), back = faceDirection.lessThan(0);
+    const layer = pick(S.layer, style), jit = hash(seed.mul(9173.3)), tone = hash(seed.mul(411.7));
+    const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar();
+    const isWall = W.greaterThan(.001).and(abs(N.y).lessThan(.5));
+    col.assign(base); rough.assign(.85); metal.assign(0); emi.assign(vec3(0)); nor.assign(select(back, N.negate(), N)); aoP.assign(skyVis(P.y.sub(ground).add(select(N.y.greaterThan(.5), 6, 0)), 0));
+    If(isWall.not(), () => { // roofs: tar, gravel, pavers and light membranes by seed and age
+      const ruv = P.xz.div(3.2), g = texture(tex.grounddiff, ruv).depth(int(5)).rgb.mul(2), g2 = mx_noise_float(P.xz.mul(.13)).mul(.5).add(.5);
+      const rc = mix(vec3(.085, .083, .08), mix(vec3(.30, .29, .27), vec3(.52, .52, .50), hash(seed.mul(77.7))), step(.42, hash(seed.mul(31.3))));
+      col.assign(rc.mul(g.r.mul(.7).add(.3)).mul(mix(.72, 1.08, g2))); rough.assign(mix(.92, .35, U.wet.mul(g2)));
+    }).Else(() => {
+      const T = normalize(vec3(N.z.negate(), 0, N.x)).negate(), y = P.y.sub(ground), h1f = select(retail.greaterThan(.5).and(style.notEqual(0)), H.div(floors).mul(1.22).clamp(3.6, 6.5), H.div(floors));
+      const fh = select(floors.greaterThan(1.5), H.sub(h1f).div(max(floors.sub(1), 1)), H), bw0 = pick(S.bay, style).mul(mix(.9, 1.12, hash(seed.mul(57.1)))), n = max(floor(W.div(bw0).add(.35)), 1), bw = W.div(n), slim = W.lessThan(1.3);
+      const fy = y.sub(h1f).div(fh), low = y.lessThan(h1f), bx = u.div(bw);
+      const glassy = style.equal(4).or(style.equal(7)), isBlind = P.y.lessThan(blind).or(blind.greaterThan(-20).and(floors.lessThan(13)).and(h1(vec2(floor(bx).add(3), seed.mul(613))).greaterThan(.4))).and(glassy.not()).or(slim).or(y.lessThan(-.2));
+      const hw = pick(S.half, style).mul(mix(.92, 1.08, hash(seed.mul(13.7)))), sill = pick(S.sill, style), head = pick(S.head, style), deep = pick(S.deep, style);
+      const wx = clamp(fwidth(bx), 1e-4, 4), wy = clamp(fwidth(fy), 1e-4, 4), near = smoothstep(.5, .16, max(wx, wy));
+      const store = retail.greaterThan(.5).and(low), a0 = select(store, float(.5).sub(.46), float(.5).sub(hw)), a1 = a0.oneMinus(), b0 = select(low, select(store, float(.12), float(.28)), sill), b1 = select(low, select(store, float(.78), float(.80)), head), gy = select(low, y.div(h1f), fy);
+      const deco = style.equal(6).and(hash(seed.mul(23.9)).greaterThan(.35)).or(style.equal(11));
+      const topGap = smoothstep(wt.sub(.9), wt.sub(1.0), P.y), top = wt.sub(P.y);
+      const cov = pulse(bx, a0, a1, wx).mul(pulse(gy, b0, b1, select(low, clamp(fwidth(y.div(h1f)), 1e-4, 4), wy))).mul(topGap).mul(select(isBlind, 0, 1)).toVar();
+      // masonry
+      const muv = vec2(u, P.y).div(select(layer.lessThan(1.5), 2.1, 3.4)), md = texture(tex.facadediff, muv).depth(int(layer)).rgb.mul(2), arm = texture(tex.facadearm, muv).depth(int(layer)), mn = texture(tex.facadenor, muv).depth(int(layer)).xyz.mul(2).sub(1);
+      const big = mx_noise_float(vec2(u.mul(.11).add(seed.mul(100)), P.y.mul(.05))), streak = mx_noise_float(vec2(u.mul(1.7).add(seed.mul(50)), P.y.mul(.07)));
+      const wall = base.mul(mix(vec3(1), md, .8)).mul(big.mul(.16).add(1)).mul(streak.mul(.10).add(1)).toVar();
+      wall.assign(select(isBlind.and(glassy.not()), mix(wall, vec3(.30, .15, .105).mul(md), .55), wall));
+      // stone base, belt courses, sills and lintels, cornice
+      const trim = mix(base.mul(1.35).add(.05), vec3(.60, .55, .46), .55), masonry = select(glassy.or(isBlind), 0, 1);
+      const baseC = select(low, 1, 0).mul(select(style.equal(2).or(style.equal(6)).or(style.equal(8)), 1, 0)), sl = pulse(bx, a0.sub(.035), a1.add(.035), wx).mul(max(pulse(gy, b0.sub(.045), b0, wy), pulse(gy, b1, b1.add(.055), wy))).mul(select(style.equal(5), .25, .85));
+      const belt = pulse(fy.div(select(floors.greaterThan(9), 6, 100)), float(0), float(.035), wy.div(6)).mul(select(low, 0, 1));
+      wall.assign(mix(wall, trim, clamp(baseC.add(sl).add(belt), 0, 1).mul(masonry)));
+      wall.assign(mix(wall, vec3(.115, .115, .115).mul(md.r.mul(.4).add(.6)), pulse(bx, a0, a1, wx).mul(select(deco.and(isBlind.not()).and(low.not()), .82, 0)).mul(topGap)));
+      const corn = smoothstep(1.35, 1.25, top).mul(masonry).mul(select(style.equal(5).or(style.equal(9)).or(style.greaterThan(9.5)), 0, 1)), cy = top;
+      const dent = pulse(u.div(.62), float(.25), float(.75), clamp(fwidth(u.div(.62)), 1e-4, 4)).mul(smoothstep(.55, .6, cy)).mul(smoothstep(1.0, .95, cy));
+      wall.assign(mix(wall, trim.mul(mix(1.0, .45, dent)).mul(mix(1, .5, smoothstep(1.0, 1.3, cy))), corn));
+      // window: shift the lookup along the view ray by the reveal depth so jambs and heads appear
+      const vt = vec3(dot(V, T), V.y, max(dot(V, N), .06)), sx = vt.x.div(vt.z).mul(deep).div(bw), sy = vt.y.div(vt.z).mul(deep).div(select(low, h1f, fh));
+      const gx = bx.sub(sx), gz = gy.sub(sy), sameX = step(abs(fract(bx).sub(.5)), .5), px = fract(bx).sub(sx), py = fract(gy).sub(sy);
+      const inG = smoothstep(a0.sub(wx.mul(.5)), a0.add(wx.mul(.5)), px).mul(smoothstep(a1.add(wx.mul(.5)), a1.sub(wx.mul(.5)), px)).mul(smoothstep(b0.sub(wy.mul(.5)), b0.add(wy.mul(.5)), py)).mul(smoothstep(b1.add(wy.mul(.5)), b1.sub(wy.mul(.5)), py)).mul(sameX);
+      const glassK = mix(float(1), inG, near).toVar();
+      // sash bars / mullions
+      const qx = px.sub(a0).div(a1.sub(a0)), qy = py.sub(b0).div(b1.sub(b0)), fw = float(.045).div(bw.mul(a1.sub(a0))), fz = float(.05).div(fh.mul(b1.sub(b0))), aax = wx.div(a1.sub(a0)), aay = wy.div(b1.sub(b0));
+      const edge = max(max(smoothstep(fw.add(aax), fw, qx), smoothstep(fw.add(aax), fw, qx.oneMinus())), max(smoothstep(fz.add(aay), fz, qy), smoothstep(fz.add(aay), fz, qy.oneMinus())));
+      const midY = smoothstep(fz.mul(.6).add(aay), fz.mul(.6), abs(qy.sub(.5))).mul(select(glassy.or(style.equal(5)), 0, 1)), midX = smoothstep(fw.mul(.5).add(aax), fw.mul(.5), abs(qx.sub(.5))).mul(select(style.equal(5).or(style.equal(9)).or(style.equal(3)), 1, 0));
+      const frame = max(edge, max(midY, midX)).mul(near);
+      // interior mapping
+      const cell = vec2(floor(bx).add(seed.mul(971)), select(low, float(-1), floor(fy)).add(floor(N.x.mul(3).add(N.z.mul(5))).mul(17))), r0 = h1(cell), r1 = h1(cell.add(31.7)), r2 = h1(cell.add(77.1));
+      const rw = bw, rh = select(low, h1f, fh), rd = mix(3.5, 7, r1), o = vec3(px.mul(rw), py.mul(rh), 0), dv = vec3(vt.x.negate(), vt.y.negate(), vt.z);
+      const tx_ = select(dv.x.greaterThan(0), rw.sub(o.x), o.x.negate()).div(select(dv.x.greaterThan(0), max(dv.x, 1e-3), min(dv.x, -1e-3))), ty_ = select(dv.y.greaterThan(0), rh.sub(o.y), o.y.negate()).div(select(dv.y.greaterThan(0), max(dv.y, 1e-3), min(dv.y, -1e-3))), tz_ = rd.div(dv.z), tm = max(min(min(tx_, ty_), tz_), 0).mul(.985), hit = o.add(dv.mul(tm));
+      const wc = mix(vec3(.55, .50, .43), mix(vec3(.62, .60, .58), vec3(.36, .42, .46), r2), r0), ceil = select(ty_.lessThan(min(tx_, tz_)).and(dv.y.greaterThan(0)), 1, 0), flr = select(ty_.lessThan(min(tx_, tz_)).and(dv.y.lessThan(0)), 1, 0);
+      const fur = step(hit.y, rh.mul(.36)).mul(step(.4, h1(floor(vec2(hit.x.mul(1.3), hit.z.mul(.8))).add(cell)))).mul(oneM(ceil));
+      const gx_ = floor(vec2(hit.x.add(hit.z.mul(.7)).mul(5.5), hit.y.mul(2.3))), gd = h1(gx_.add(cell.mul(3))), goods = mix(wc.mul(.5), mix(vec3(.42, .30, .22), mix(vec3(.24, .30, .34), vec3(.55, .50, .42), h1(gx_.add(5))), h1(gx_.add(9))), .55).mul(gd.mul(.35).add(.6)), shelf = select(store.and(h1(vec2(floor(bx.div(3)).add(seed.mul(661)), 31)).greaterThan(.55)), near, 0).mul(step(tz_, tm.mul(1.03))).mul(step(hit.y, rh.mul(.62))).mul(oneM(ceil)).mul(oneM(flr)).mul(step(.12, fract(hit.y.mul(2.3))));
+      const room0 = mix(mix(mix(wc, vec3(.16, .10, .06), flr), vec3(.8), ceil), vec3(.12, .10, .09), fur).mul(exp(hit.z.mul(-.10))), room = mix(room0, goods, shelf);
+      const blindDown = step(hash(seed.mul(3.3)).mul(.3).add(.45), r2), drop = mix(.25, .95, r0), shade = blindDown.mul(smoothstep(drop.oneMinus().sub(.01), drop.oneMinus(), qy)).mul(select(store, 0, 1)).mul(near);
+      const inside = mix(room, vec3(.62, .58, .50), shade);
+      // lights: share of lit rooms depends on use and hour
+      const office = use.greaterThan(1.5), hr = U.hour, late = smoothstep(22, 25.5, select(hr.lessThan(8), hr.add(24), hr)), litP = select(store, float(.92), select(office, mix(.52, .16, late), mix(.50, .09, late))), floorLit = h1(vec2(cell.y, seed.mul(331))), lit = step(select(office, mix(r0, floorLit, .55), r0), litP);
+      const warm = select(store, mix(vec3(1, .78, .55), vec3(1, .92, .80), r2), mix(vec3(1, .50, .19), mix(vec3(1, .68, .37), vec3(.86, .90, 1), r2.mul(select(office, 1, .35))), r1)), lamp = lit.mul(U.night).mul(mix(.35, 1.25, r2)).mul(select(store, 2.2, 1)).add(select(store, .55, 0).mul(U.night.oneMinus()));
+      const avgLit = mix(litP.mul(.62).mul(.55), lit.mul(mix(.35, 1.25, r2)).mul(.45), smoothstep(1.6, .5, max(wx, wy))).mul(U.night);
+      const glow = mix(warm.mul(avgLit), inside.mul(warm).mul(lamp).mul(1.05), near);
+      const gtint = mix(vec3(.030, .040, .046), mix(vec3(.035, .075, .085), vec3(.055, .065, .085), jit), select(glassy, 1, 0));
+      const gcol = mix(gtint.mul(1.2), inside.mul(select(glassy, .10, .20)).add(gtint.mul(.5)), near), frameC = select(glassy, mix(vec3(.10), vec3(.42), hash(seed.mul(8.8))), mix(vec3(.05), vec3(.62, .60, .55), step(.4, hash(seed.mul(19.9)))));
+      const jamb = wall.mul(.42), win = mix(jamb, mix(gcol, frameC, frame), glassK), gk = cov.mul(glassK).mul(frame.oneMinus());
+      // spandrels on curtain walls
+      const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(2.2), frameC, .35); wall.assign(mix(wall, spC, sp.mul(topGap)));
+      const ao = mix(1, .72, smoothstep(3, 0, y)).mul(mix(1, arm.x, .6));
+      col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, .28, sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
+      emi.assign(glow.mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near)));
+      const wob = vec3(h1(cell.add(3.1)).sub(.5), h1(cell.add(9.4)).sub(.5), 0).mul(.012), bump = mn.xy.mul(near).mul(cov.oneMinus()).mul(.7);
+      nor.assign(normalize(N.add(T.mul(mix(bump.x, wob.x, gk))).add(vec3(0, 1, 0).mul(mix(bump.y, wob.y, gk)))));
+      // landmark crowns: Chrysler's stainless steel, Empire State's lit mast
+      If(style.equal(12).and(y.greaterThan(196)), () => { const r = pulse(y.div(1.1), float(0), float(.08), clamp(fwidth(y.div(1.1)), 1e-4, 4)); col.assign(vec3(.62, .63, .64).mul(r.mul(.35).oneMinus())); metal.assign(.95); rough.assign(.24); nor.assign(N); emi.assign(vec3(1, .86, .62).mul(cov).mul(U.night).mul(1.6)); });
+      If(style.equal(11).and(y.greaterThan(318)), () => { col.assign(vec3(.42, .43, .44)); metal.assign(.6); rough.assign(.35); nor.assign(N); emi.assign(vec3(1, .95, .86).mul(U.night).mul(select(y.greaterThan(385), .12, .75)).mul(cov.mul(.8).add(.35))); });
+      // shop fascia: a coloured sign band above each storefront
+      const sb0 = float(.80), sb1 = float(.95), shop = floor(bx.div(3)), sh0 = h1(vec2(shop.add(seed.mul(661)), 7)), sh1 = h1(vec2(shop.add(seed.mul(661)), 19)), gyl = y.div(h1f), px_ = dFdx(vec2(u, y)), py_ = dFdy(vec2(u, y));
+      If(store.and(isBlind.not()).and(gyl.greaterThan(sb0)).and(gyl.lessThan(sb1)).and(sh0.greaterThan(.25)), () => {
+        const sc_ = mix(mix(vec3(.02, .022, .026), vec3(.27, .02, .02), step(.6, sh1)), mix(vec3(.02, .06, .17), vec3(.02, .10, .05), step(.7, sh1)), step(.66, sh0)), bh = h1f.mul(.15), sw = bh.mul(8), wd = bw.mul(3), cx = fract(bx.div(3)).sub(.5).mul(wd), ci = floor(h1(vec2(shop, seed.mul(43))).mul(64)), sc1 = vec2(float(1).div(sw.mul(4)), float(-1).div(bh.mul(16))), q = vec2(cx.div(sw).add(.5), gyl.sub(sb0).div(sb1.sub(sb0)).oneMinus());
+        const L = texture(shops, vec2(ci.mod(4).add(clamp(q.x, .004, .996)).div(4), floor(ci.div(4)).add(q.y).div(16))).grad(px_.mul(sc1), py_.mul(sc1)).r;
+        col.assign(mix(sc_, vec3(.75, .72, .66), L)); rough.assign(.45); nor.assign(N); emi.assign(mix(sc_.mul(.35), vec3(1, .86, .66).mul(1.3), L).mul(U.night)); });
+      // Times Square: LED walls on the real frontage buildings (generic artwork, no real brands)
+      const tsd = min(seg2(P.xz, vec2(-84, -796), vec2(92, -1389)), seg2(P.xz, vec2(-143, -846), vec2(219, -1494))), isTS = use.greaterThan(3.5).and(tsd.lessThan(64)), sgnTop = select(use.greaterThan(4.5), wt.sub(ground), min(wt.sub(ground).sub(1.5), mix(24, 62, hash(seed.mul(71.3)))));
+      If(isTS.and(back.not()).and(W.greaterThan(5)).and(y.greaterThan(5.6)).and(y.lessThan(sgnTop)), () => {
+        const nx = max(floor(W.div(mix(9, 24, hash(seed.mul(5.5))))), 1), pw = W.div(nx), ix = floor(u.div(pw)), ph0 = mix(6, 18, h1(vec2(ix.add(3), seed.mul(99)))), iy = floor(y.sub(5.6).div(ph0)), lx = fract(u.div(pw)), ly = fract(y.sub(5.6).div(ph0)), on = smoothstep(.20, .24, min(min(lx, lx.oneMinus()).mul(pw), min(ly, ly.oneMinus()).mul(ph0)));
+        const s0 = vec2(ix.mul(3.1).add(seed.mul(517)).add(floor(W.mul(3))), iy.mul(5.3)), sc = floor(U.time.div(9).add(h1(s0).mul(9))), c0 = h1(s0.add(sc.mul(1.7))), k = floor(c0.mul(16)), as = pw.div(ph0), fit = vec2(min(as.mul(1.45), 1), clamp(float(1.4).div(as), .62, 1)), zoom = fract(U.time.div(9).add(h1(s0).mul(9))).mul(.06).add(.9), q = vec2(lx.sub(.5), float(.5).sub(ly)).mul(fit).mul(zoom).add(.5), gs = fit.div(vec2(pw, ph0.negate())).mul(.25).mul(zoom);
+        const img = texture(ads, vec2(k.mod(4), floor(k.div(4))).add(clamp(q, .004, .996)).div(4)).grad(px_.mul(gs), py_.mul(gs)).rgb, led = smoothstep(.02, .25, max(fract(u.mul(16)).sub(.5).abs(), fract(y.mul(16)).sub(.5).abs()).oneMinus().sub(.5)), dot_ = mix(1, led, smoothstep(.025, .008, fwidth(y)).mul(.5));
+        emi.assign(mix(emi.mul(.4), img.mul(dot_).mul(mix(.55, 1.9, U.night)), on)); col.assign(mix(vec3(.03), vec3(.012), on)); rough.assign(.45); nor.assign(N);
+      });
+      emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); // street-lamp spill + bounce
+      If(back, () => { col.assign(base.mul(md).mul(.8)); rough.assign(.9); emi.assign(vec3(0)); nor.assign(N.negate()); });
+    });
+    return vec4(col, 1);
+  });
+  m.colorNode = surf(); m.roughnessNode = rough; m.metalnessNode = metal; m.emissiveNode = emi; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz);
+  m.aoNode = aoP; m.outputNode = vec4(min(output.rgb, vec3(9)), 1);
+  return m;
+}
+const oneM = x => float(1).sub(x);

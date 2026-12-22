@@ -1,0 +1,38 @@
+{
+ "_note": "Hand corrections where the source record is wrong or describes another building on the same tax lot. Keyed by BIN.",
+ "1023728": {
+  "year": 2021,
+  "floors": 84,
+  "style": "curtain",
+  "addr": "111 WEST 57 STREET",
+  "why": "PLUTO/footprint year 1924 is Steinway Hall on the same lot"
+ },
+ "1085630": {
+  "year": 1963,
+  "floors": 59,
+  "style": "curtain",
+  "addr": "200 PARK AVENUE",
+  "why": "MetLife: current footprint height 157 ft is wrong; 2014 survey used"
+ },
+ "1088817": {
+  "year": 2015,
+  "floors": 88,
+  "style": "park432",
+  "addr": "432 PARK AVENUE",
+  "why": "facade grid of square windows"
+ },
+ "1015862": {
+  "year": 1931,
+  "floors": 102,
+  "style": "empire",
+  "addr": "350 5 AVENUE",
+  "why": "Empire State Building: common address; record stores 338 5 Avenue"
+ },
+ "1036156": {
+  "year": 1930,
+  "floors": 77,
+  "style": "chrysler",
+  "addr": "405 LEXINGTON AVENUE",
+  "why": "Chrysler Building: common address"
+ }
+}

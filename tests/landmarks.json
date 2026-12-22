@@ -1,0 +1,118 @@
+{
+ "_note": "Published values read from Wikipedia infoboxes 2026-12-22. h = highest point above ground (m). Coordinates have the precision the page gives (4 decimals = about 10 m).",
+ "landmarks": [
+  {
+   "name": "Empire State Building",
+   "bin": 1015862,
+   "lat": 40.7483,
+   "lon": -73.9856,
+   "h": 443.2,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Empire_State_Building"
+  },
+  {
+   "name": "Chrysler Building",
+   "bin": 1036156,
+   "lat": 40.75167,
+   "lon": -73.97528,
+   "h": 319,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Chrysler_Building"
+  },
+  {
+   "name": "One World Trade Center",
+   "bin": 1088469,
+   "lat": 40.71306,
+   "lon": -74.01333,
+   "h": 546.2,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/One_World_Trade_Center",
+   "from": 20,
+   "to": 62
+  },
+  {
+   "name": "Flatiron Building",
+   "bin": 1016278,
+   "lat": 40.74111,
+   "lon": -73.98972,
+   "h": 93.6,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Flatiron_Building"
+  },
+  {
+   "name": "432 Park Avenue",
+   "bin": 1088817,
+   "lat": 40.76167,
+   "lon": -73.97194,
+   "h": 425.5,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/432_Park_Avenue",
+   "from": 100,
+   "outline": "city"
+  },
+  {
+   "name": "Central Park Tower",
+   "bin": 1090180,
+   "lat": 40.7664,
+   "lon": -73.9809,
+   "h": 472.4,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Central_Park_Tower"
+  },
+  {
+   "name": "111 West 57th Street",
+   "bin": 1023728,
+   "lat": 40.7649,
+   "lon": -73.9775,
+   "h": 435,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/111_West_57th_Street",
+   "from": 100
+  },
+  {
+   "name": "One Vanderbilt",
+   "bin": 1090825,
+   "lat": 40.753,
+   "lon": -73.9785,
+   "h": 427,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/One_Vanderbilt"
+  },
+  {
+   "name": "30 Rockefeller Plaza",
+   "bin": 1076262,
+   "lat": 40.75889,
+   "lon": -73.97917,
+   "h": 260,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/30_Rockefeller_Plaza"
+  },
+  {
+   "name": "MetLife Building",
+   "bin": 1085630,
+   "lat": 40.75333,
+   "lon": -73.97667,
+   "h": 246.3,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/MetLife_Building"
+  },
+  {
+   "name": "Citigroup Center",
+   "bin": 1036474,
+   "lat": 40.75861,
+   "lon": -73.97028,
+   "h": 279,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Citigroup_Center"
+  },
+  {
+   "name": "Bank of America Tower",
+   "bin": 1087268,
+   "lat": 40.75546,
+   "lon": -73.98444,
+   "h": 370,
+   "measure": "tip",
+   "url": "https://en.wikipedia.org/wiki/Bank_of_America_Tower_(Manhattan)"
+  }
+ ]
+}
