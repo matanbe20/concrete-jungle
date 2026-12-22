@@ -107,3 +107,5 @@ function material() {
   m.opacityNode = select(is(JET), step(sd.mul(1.05).sub(.12), hash(floor(P.y.mul(16).sub(U.time.mul(38))).add(floor(atan(P.z.sub(12.1), abs(P.x).sub(38.5)).mul(7.64)).mul(57)).add(900))), 1); m.alphaTest = .5; m.roughnessNode = ro; m.metalnessNode = mt; m.emissiveNode = em; m.normalNode = transformNormalToView(nn); return m;
 }
 export function met(scene) { const m = build().raw(material(), 'met'); m.position.set(M.c[0], 0, -M.c[1]); m.rotation.y = M.ang; m.updateMatrix(); m.matrixAutoUpdate = false; scene.add(m); return m; }
+// shared with the other hand-made models: they fill their own kit
+export const useKit = k => { K = k; }; export { Face, lathe, tri, quad };
