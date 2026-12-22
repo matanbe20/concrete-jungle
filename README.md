@@ -25,6 +25,7 @@ node pipeline/pack.mjs
 uv run python pipeline/build_looks.py    # landmark finishes
 uv run python pipeline/build_signs.py    # street-name signs
 uv run python pipeline/build_night.py    # street-lamp points, lamp map, skyline map
+uv run python pipeline/people_download.py && node pipeline/people.mjs   # pedestrians
 uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
 uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 npm run dev
@@ -40,6 +41,7 @@ npm run dev
 | Overture Maps buildings | New Jersey buildings | ODbL |
 | Canopy height map, Meta and World Resources Institute | position and height of park trees | CC BY 4.0 |
 | Natural Earth 10 m land | coastline beyond the mapped area | public domain |
+| Microsoft Rocketbox | pedestrians and walk cycles | MIT, [notice](public/licenses/microsoft-rocketbox.txt) |
 | Poly Haven | surface textures, product and landscape pictures in the billboards | CC0 |
 
 City data is provided by the City of New York without warranty; this project is not affiliated with the City.

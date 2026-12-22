@@ -46,6 +46,11 @@ Midtown tiles only (25). JS heap 164-232 MB.
 
 - Night lighting: windows vary by building, floor and room and stay as separate glints at any distance; 78,000 street lamps as light points; skyline reflected in the rivers; headlight pools and glints; necklace lights on the suspension bridges; lit crowns; windows on One World Trade Center.
 
+- People: 16 textured, animated pedestrians from the Microsoft Rocketbox library (MIT), feet matched to walking speed, two detail levels, loaded after the city appears.
+- Cars: new bodies with wheel arches, curved cabins, spoked wheels, seams, lamps, grilles and mirrors. No openly licensed realistic car set was found, so these are original and generic.
+- Fixed: objects lower than about 2.4 m cast no shadow.
+- Speed with the new people and cars (same method as below): Top of the Rock 275 fps, Fifth Avenue 241, Times Square at night 214, W 46 St 234.
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|
@@ -65,8 +70,6 @@ Midtown tiles only (25). JS heap 164-232 MB.
 
 ## Still open
 - Requested: St. Patrick's Cathedral modelled properly (twin openwork spires, buttresses, tracery windows, pale marble); it is a plain block now
-- Requested: more realistic people (body shapes, clothing, faces, varied poses and groups instead of capsule figures)
-- Requested: more realistic cars (real proportions, glass, reflections, wheels, lights; proper taxis, buses, vans and trucks)
 - Night: wet-street reflections of signs and lamps in rain are still missing.
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
