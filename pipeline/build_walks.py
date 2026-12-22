@@ -22,7 +22,9 @@ def side(P, f, w, o, reach, L, wide=9):
     if n < 5: return []
     q = np.arange(n + 1) * STEP; i = np.clip(np.searchsorted(s, q, "right") - 1, 0, len(l) - 1); u = d[i] / l[i, None]; p = P[i] + u * (q - s[i])[:, None]
     off = f * np.arange(max(0, w / 2 - 3), w / 2 + reach, D) - o; pt = (p[:, None] + off[None, :, None] * np.stack([u[:, 1], -u[:, 0]], -1)[:, None]).reshape(-1, 2); bad = np.zeros(len(pt), bool)
-    for u in L: r = np.nonzero(~bad)[0]; bad[r] = shapely.intersects_xy(u, pt[r, 0], pt[r, 1])
+    for m in (0, -1, 1) if wide > 9 else (0,):  # plazas hold statues and kiosks thinner than a step: look every metre
+        v = pt + m * np.repeat(u, len(off), 0)
+        for g in L: r = np.nonzero(~bad)[0]; bad[r] = shapely.intersects_xy(g, v[r, 0], v[r, 1])
     ok = ~bad.reshape(n + 1, -1); ok = ok[:, 1:-1] & ok[:, :-2] & ok[:, 2:]; off = off[1:-1] * 10; out = []; cur = None  # 0.4 m clear on both sides
     for k in range(n + 1):
         e = np.flatnonzero(np.diff(np.r_[0, ok[k].astype(int), 0])).reshape(-1, 2); e = [r for r in e if r[1] - r[0] >= 3]; v = None

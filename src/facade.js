@@ -1,5 +1,5 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
-import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
+import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { FLATIRON } from './flatiron.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
 import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
 import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
@@ -29,7 +29,7 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
 // Lit windows smaller than a pixel: random brightness on ever coarser groups of windows, average 1, so distant towers glitter instead of turning into flat blocks
 export const sparkle = (x, y, w, seed) => { const l = max(w.mul(2.2), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }, r = mix(at(a), at(a.add(1)), f); return r.pow(4).mul(5.5); };
 // Buildings drawn by a hand-made model instead: their surveyed block collapses to a point on the GPU but still stops walkers and clicks
-const MODELLED = [CATHEDRAL, LIBERTY];
+const MODELLED = [CATHEDRAL, LIBERTY, FLATIRON];
 export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32767).round().add(32767); let hit = id.equal(MODELLED[0]); for (const b of MODELLED.slice(1)) hit = hit.or(id.equal(b)); const top = id.equal(CHRYSLER).and(positionLocal.y.greaterThan((CROWN_Y - 256) * 64 / 32767)); /* only its crown is replaced */ return select(hit, vec3(0), select(top, vec3(positionLocal.x, (CROWN_Y - 256) * 64 / 32767, positionLocal.z), positionLocal)); };
 export function facadeMaterial(tex, table) {
   const shops = shopSigns();

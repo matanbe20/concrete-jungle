@@ -104,6 +104,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Glass toned down a second time: panes reflect 10-21 %, and half of the reflection is a soft blur instead of a sharp mirror image.
 - Cost of the Times Square crowd on the RTX 5080 at 2560x1440: 5.3 -> 8.5 ms a frame (about 119 fps, measured while other programs were also using the GPU).
 
+- Flatiron Building modelled by hand (`src/flatiron.js`, about 100,000 triangles, about 1 ms a frame): nine units a side, six oriels on floors 7-14, stone base with both lobby entrances, arcade, cornice, balustrade, prow statues and the glass prow shop. Bays and storefronts follow the Landmarks Preservation Commission presentation of 13 April 2021; carved ornament is a procedural pattern, not the real motifs. `tests/test_flatiron.mjs` checks it against the surveyed outline and height.
+- Next, as requested: the Met's Fifth Avenue entrance and stairs; Chinatown and Koreatown; Brooklyn, Manhattan and George Washington Bridges; Empire State Building (shape, day and night colours, antenna); New York Public Library and its entrance.
+- Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
+
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
