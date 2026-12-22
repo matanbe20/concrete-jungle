@@ -34,7 +34,7 @@ uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
 uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 npm run dev
 ```
-`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
+`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, `node tests/test_panel.mjs` checks the panel, presets and tour, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
 
 ## Data and licences
 | Source | Used for | Terms |
@@ -52,6 +52,7 @@ npm run dev
 City data is provided by the City of New York without warranty; this project is not affiliated with the City.
 
 ## Known inaccuracies
+- Weather is a look, not a forecast: "New York now" sets the real time and date, not the current weather. Reflections in wet streets only show things that are on screen.
 - Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
 - Park rocks have their mapped outline but an estimated height. Some shrubs and flowers are filled in by rule inside mapped beds.
 - The Statue of Liberty's figure is a scan of a small bronze replica, scaled to the real 46 m. The fort and terraces follow the mapped plan; the pedestal is modelled by hand.
@@ -71,4 +72,6 @@ City data is provided by the City of New York without warranty; this project is 
 
 Press / or use the box at the top left to find an address or place. Click any building to see its height, floors, year built and use.
 
-Click the city and move the mouse (or drag) to look; Esc frees the mouse. WASD or the arrow keys move, Shift is faster, E and Q go up and down, the wheel sets flying speed. F switches between flying and walking at street level, 1 to 5 jump to viewpoints, `[` and `]` change the time of day. On a touch screen, one finger looks and two fingers move. `node tests/test_controls.mjs` checks this with real input (dev server running).
+The button at the top right (or T) opens time, date, weather and graphics quality. Auto quality starts at High and steps down until the frame rate holds. "Take the tour" plays ten camera moves from morning to night; the arrow keys skip between places and Esc ends it.
+
+Click the city and move the mouse (or drag) to look; Esc frees the mouse. WASD or the arrow keys move, Shift is faster, E and Q go up and down, the wheel sets flying speed. F switches between flying and walking at street level, 1 to 5 jump to viewpoints, `[` and `]` step the time by half an hour. On a touch screen, one finger looks and two fingers move. `node tests/test_controls.mjs` checks this with real input (dev server running).

@@ -88,9 +88,16 @@ Measured at 2560x1440, Chrome, WebGPU, RTX 5080 (far above mid-range; mid-range 
 | 46th Street, aerial | 235 | 225 | 5.3 | 706 | 17.7 | 966 |
 
 Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first lap still has one 235 ms hitch.
+## Time and weather panel, quality presets, tour
+- Panel (T): time slider with real sunrise and sunset, "Run the day", "New York now", date (seasons), weather, graphics quality (`src/panel.js`).
+- Weather blends over 3 s. Falling rain, drop rings in puddles, and wet streets that mirror signs, tail lights and shopfronts by screen-space tracing (`src/rain.js`, `src/wet.js`). Fog covers the sky too.
+- Low, Medium, High, Ultra apply live; Auto starts at High and steps down when frames are slow (`src/quality.js`).
+- Ten-shot tour, morning to night (`src/tour.js`). `tests/test_panel.mjs` covers all of this (20 checks).
+- Fixed: flat false land in the Hudson and harbour where the city's water map stops at the state line.
+
+2560x1440, RTX 5080 (far above mid-range): clear, High: 246 / 221 / 197 / 219 fps (Top of the Rock, Fifth Avenue, Times Square, 46th Street). Rain: Times Square 202, Fifth Avenue 217. At the same resolution, Low: 247 Times Square, 297 Top of the Rock; Ultra: 193 and 217. Low also renders at 0.75 scale in use, which these figures leave out.
+
 ## Still open
-- Night: wet-street reflections of signs and lamps in rain are still missing.
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
-- Address search and building info, cinematic tour, time and weather panel, quality presets
 - Performance work, WebGL2 fallback (never run)

@@ -148,9 +148,15 @@ def outcrop(m, p, zf):
     t = Delaunay(q).simplices; t = t[shapely.contains_xy(p.buffer(.01), q[t].mean(1))]; a = q[t]; cr = (a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0]); t = t[np.abs(cr) > 1e-4]; t[cr[np.abs(cr) > 1e-4] < 0] = t[cr[np.abs(cr) > 1e-4] < 0][:, ::-1]
     d = shapely.distance(e, shapely.points(q)); top = min(3.4, .9 + p.area ** .5 * .085); n = np.sin(q[:, 0] * .53 + 2 * np.sin(q[:, 1] * .31)) * np.sin(q[:, 1] * .47 + 1.3 * np.sin(q[:, 0] * .23)); ridge = np.abs(np.modf((q[:, 0] * .52 + q[:, 1] * .85) / 3.7)[0]) ; h = np.minimum(d * .75, top * (.62 + .3 * n)) * (.72 + .4 * ridge); m.add(np.column_stack([q, zf(q[:, 0], q[:, 1]) - .06 + np.where(d < .01, 0, np.maximum(h, .06))]), "rock", t)
 
+def open_sea(b, land):  # the city's water map stops at the state line: wide areas the survey puts at sea level are water too
+    if land.is_empty: return land
+    gx, gy = np.meshgrid(b[0] + np.arange(-4, 69) * 8., b[1] + np.arange(-4, 69) * 8.); low = Z(gx.ravel(), gy.ravel()).reshape(gx.shape) < .25; c = low[:-1, :-1] & low[1:, :-1] & low[:-1, 1:] & low[1:, 1:]
+    if not c.any(): return land
+    g = shapely.union_all(shapely.box(gx[:-1, :-1][c], gy[:-1, :-1][c], gx[:-1, :-1][c] + 8, gy[:-1, :-1][c] + 8)); return safe(shapely.difference, land, g.buffer(-10, join_style="mitre").buffer(10, join_style="mitre"))
+
 def tile(key):
     i, j = key; b = (i * TS, j * TS, (i + 1) * TS, (j + 1) * TS); box = shapely.box(*b); rng = np.random.default_rng(i * 1009 + j + 99999); m = Mesh()
-    water = clip("water", box); pier = clip("pier", box); land = safe(shapely.union, safe(shapely.difference, box, water), pier); B = np.nonzero(S["bt"] == S["tid"].get(key, -1))[0]
+    water = clip("water", box); pier = clip("pier", box); land = safe(shapely.union, open_sea(b, safe(shapely.difference, box, water)), pier); B = np.nonzero(S["bt"] == S["tid"].get(key, -1))[0]
     if land.area < 40 and not len(B) and clip("deck", box).area < 100: return None
     cells = grid_cells(b); tree = STRtree(cells); up = lambda x, y: Z(x, y) + .15
     road = safe(shapely.intersection, clip("road", box), land) if not land.is_empty else land

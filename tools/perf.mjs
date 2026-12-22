@@ -1,10 +1,11 @@
 // node tools/perf.mjs [views] [query] : uncapped frame time and GPU pass time at 2560x1440 on this machine's GPU
 import { chromium } from 'playwright'; const [, , views = 'topofrock,fifth,times,street46', query = ''] = process.argv;
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=d3d11', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--ignore-gpu-blocklist', '--enable-dawn-features=allow_unsafe_apis'] });
-const p = await b.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 }); p.on('pageerror', e => console.log('PAGE', e.message)); await p.goto(`http://localhost:5178/?pr=1&perf&${query}`); await p.waitForFunction(() => globalThis.app?.ready, null, { timeout: 50000 });
+const wx = new URLSearchParams(query).get('wx'), gq = new URLSearchParams(query).get('gq'); const p = await b.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 }); p.on('pageerror', e => console.log('PAGE', e.message)); await p.goto(`http://localhost:5178/?pr=1&perf&${query}`); await p.waitForFunction(() => globalThis.app?.ready, null, { timeout: 50000 });
 const gpu = await p.evaluate(async () => { const a = await navigator.gpu.requestAdapter(); return a.info.vendor + ' ' + a.info.architecture + ' ' + (a.info.description || ''); }); console.log('GPU', gpu, '2560x1440', query);
+if (gq) await p.evaluate(q => { app.quality.apply(q); }, gq);
 for (const v of views.split(',')) {
-  await p.evaluate(v => app.view(v), v); await p.waitForTimeout(700); await p.waitForFunction(() => !app.tiles.pending, null, { timeout: 20000 }); await p.waitForTimeout(700);
+  await p.evaluate(([v, w]) => { app.view(v); if (w) app.set({ weather: w, instant: true }); }, [v, wx]); await p.waitForTimeout(700); await p.waitForFunction(() => !app.tiles.pending, null, { timeout: 20000 }); await p.waitForTimeout(700);
   const r = await p.evaluate(async () => { app.fps.length = 0; const T = [], P = {}, t0 = performance.now(); let n = 0; while (performance.now() - t0 < 3000) { await new Promise(requestAnimationFrame); if (++n % 10 === 0) { const ms = await app.renderer.resolveTimestampsAsync('render'); if (ms) T.push(ms); } } const s = [...app.fps].sort((a, b) => a - b), q = f => s[Math.floor(s.length * f)]?.toFixed(2); T.sort((a, b) => a - b); const i = app.renderer.info; return { frames: n, fps: (n / 3).toFixed(0), ms50: q(.5), ms95: q(.95), ms99: q(.99), gpuMs: T[T.length >> 1]?.toFixed(2), calls: i.render.drawCalls, Mtris: (i.render.triangles / 1e6).toFixed(1), heapMB: Math.round(performance.memory?.usedJSHeapSize / 1e6), gpuMB: Math.round((i.memory.total || 0) / 1e6) }; }); console.log(v.padEnd(10), JSON.stringify(r));
 }
 await b.close();

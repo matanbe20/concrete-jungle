@@ -4,6 +4,8 @@ import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js';
 // classes: road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead
 // light thrown by the Times Square screens onto the street
 export const tsGlow = Fn(() => { const p = positionWorld.xz, a = vec2(-10, -860), b = vec2(130, -1440), q = p.sub(a), d = b.sub(a), h = clamp(dot(q, d).div(dot(d, d)), 0, 1), r = q.sub(d.mul(h)).length(), n = mx_noise_float(p.mul(.05).add(U.time.mul(.1))); return mix(vec3(1.0, .55, .75), vec3(.5, .75, 1.1), n.mul(.5).add(.5)).mul(smoothstep(80, 15, r)).mul(.38); });
+// rings where drops land in puddles
+const ripple = (p, d) => { const one = (s, o) => { const q = p.mul(s).add(o), i = floor(q), h = fract(sin(dot(i, vec2(127.1, 311.7))).mul(43758.5)), f = fract(q).sub(.5).sub(vec2(h, fract(h.mul(57.3))).sub(.5).mul(.4)), a = fract(U.time.mul(1.6).add(h.mul(9))), r = f.length(), x = r.sub(a.mul(.34)); return f.div(max(r, .02)).mul(sin(x.mul(70))).mul(exp(abs(x).mul(-26))).mul(a.oneMinus()); }; const g = one(2.6, 0).add(one(4.1, 7.3)).mul(.10).mul(U.rain).mul(smoothstep(26, 8, d)); return vec3(g.x, 0, g.y); };
 export function groundMaterial(tex) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
   const cls = varying(attribute('p4', 'vec4').w.mul(32767), 'gc'), col = property('vec3', 'gCol'), rough = property('float', 'gR'), nor = property('vec3', 'gN');
@@ -36,8 +38,8 @@ export function groundMaterial(tex) {
       .ElseIf(c.greaterThan(14.5), () => { col.assign(vec3(.30, .20, .125).mul(lay(4, 2.6)).mul(n1.mul(.15).add(1))); rough.assign(.95); })
       .Else(() => { col.assign(vec3(.20, .185, .165).mul(n1.mul(.3).add(1))); });
     const flat = smoothstep(.5, .9, n0.y), pud = smoothstep(.05, .35, n1.add(n2.mul(.25))).mul(U.wet).mul(flat);
-    col.mulAssign(mix(1, .5, U.wet.mul(flat))); rough.assign(mix(mix(rough, .32, U.wet.mul(flat).mul(.8)), .03, pud));
-    const d = cameraPosition.sub(P).length(); nor.assign(normalize(n0.add(vec3(bx.x, 0, bx.y.negate()).mul(k).mul(smoothstep(140, 20, d)).mul(pud.oneMinus()))));
+    col.mulAssign(mix(1, .5, U.wet.mul(flat))); rough.assign(mix(mix(rough, .42, U.wet.mul(flat).mul(.8)), .05, pud.mul(pud)));
+    const d = cameraPosition.sub(P).length(); nor.assign(normalize(n0.add(vec3(bx.x, 0, bx.y.negate()).mul(k).mul(smoothstep(140, 20, d)).mul(pud.oneMinus())).add(ripple(P.xz, d).mul(pud))));
     return vec4(col, 1);
   });
   m.colorNode = surf(); m.roughnessNode = rough; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.95).add(vec3(1, .8, .65).mul(.010))).add(col.mul(tsGlow()).mul(U.night)); return m;
