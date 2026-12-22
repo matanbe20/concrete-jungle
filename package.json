@@ -1,19 +1,17 @@
 {
-  "name": "manhattan",
+  "name": "concrete-jungle",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Explorable 3D Manhattan built from open geodata",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node tests/test_sun.mjs && uv run --no-sync python tests/test_accuracy.py",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "type": "module",
-  "private": "true",
+  "private": true,
   "dependencies": {
     "meshoptimizer": "^1.3.0",
     "three": "^0.188.0",

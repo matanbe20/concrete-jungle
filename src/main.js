@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+import { BASE } from './env.js'; import * as THREE from 'three/webgpu';
 import { pass, mrt, output, normalView, velocity, vec3, vec4, float, uniform, screenUV, mix, exp, max, clamp, dot, normalize, positionWorld, cameraPosition, builtinAOContext, renderOutput, fog, Fn, pow, smoothstep, sample, packNormalToRGB, unpackRGBToNormal } from 'three/tsl';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'; import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js'; import { traa } from 'three/addons/tsl/display/TRAANode.js'; import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -13,7 +13,7 @@ async function boot() {
   const renderer = new THREE.WebGPURenderer({ canvas: $('#c'), antialias: false, reversedDepthBuffer: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl'), trackTimestamp: Q.has('perf') });
   await renderer.init(); app.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'; renderer.setPixelRatio(+(Q.get('pr') || Math.min(devicePixelRatio, 1.5))); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .3, 60000); cam.rotation.order = 'YXZ'; bar(.08, 'Loading materials'); let n = 0;
-  const [tex, tb] = await Promise.all([loadArrays(renderer, () => bar(.08 + .4 * ++n / 48)), fetch('/tiles/buildings.bin').then(r => r.arrayBuffer()), loadSVF()]);
+  const [tex, tb] = await Promise.all([loadArrays(renderer, () => bar(.08 + .4 * ++n / 48)), fetch(BASE + 'tiles/buildings.bin').then(r => r.arrayBuffer()), loadSVF()]);
   const mats = { facade: facadeMaterial(tex, buildingTable(new Float32Array(tb))), ground: groundMaterial(tex) };
   const hzD = dir => { const s = max(dot(dir, U.sun), 0); return U.horizon.add(U.glow.mul(pow(s, 8).mul(.22).add(pow(s, 64).mul(.30)))); }, hz = Fn(() => hzD(normalize(positionWorld.sub(cameraPosition))));
   // sky, sun, haze. The sky is white-balanced (cameras are) and gets the city's skyglow at night

@@ -1,13 +1,13 @@
-import * as THREE from 'three/webgpu';
+import { BASE } from './env.js'; import * as THREE from 'three/webgpu';
 const K = 32767 / 64, SZ = 512;
 export class Tiles {
   constructor(scene, mats, opt) { Object.assign(this, { scene, mats, opt }); this.T = new Map(); this.q = []; this.busy = 0; this.done = 0; this.W = Array.from({ length: 4 }, () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => this.recv(e.data); return w; }); this.cb = new Map(); this.n = 0; this.up = []; this.bytes = 0; this.hooks = []; }
-  async init() { this.man = await (await fetch('/tiles/manifest.json')).json(); for (const t of this.man.tiles) this.T.set(t.k.join('_'), { ...t, key: t.k.join('_'), cx: (t.k[0] + .5) * SZ, cz: -(t.k[1] + .5) * SZ, st: 0, lod: -1, seen: 0 }); }
+  async init() { this.man = await (await fetch(BASE + 'tiles/manifest.json')).json(); for (const t of this.man.tiles) this.T.set(t.k.join('_'), { ...t, key: t.k.join('_'), cx: (t.k[0] + .5) * SZ, cz: -(t.k[1] + .5) * SZ, st: 0, lod: -1, seen: 0 }); }
   recv({ id, h, out, err }) { const t = this.cb.get(id); this.cb.delete(id); this.busy--; if (err) { console.error(err); t.st = 0; t.fail = (t.fail || 0) + 1; return; } this.up.push([t, h, out]); }
   update(cam, frame) {
     const R = this.opt.radius; let near = [];
     for (const t of this.T.values()) { t.d = Math.hypot(Math.max(0, Math.abs(cam.x - t.cx) - 256), Math.max(0, Math.abs(cam.z - t.cz) - 256), Math.max(0, cam.y - t.top) * .7); if (t.d < R && t.st === 0 && !(t.fail > 2)) near.push(t); if (t.d < R * 1.15) t.seen = frame; }
-    near.sort((a, b) => a.d - b.d); while (this.busy < 8 && near.length) { const t = near.shift(); t.st = 1; const id = ++this.n; this.cb.set(id, t); this.busy++; this.W[id % 4].postMessage({ id, url: `/tiles/${t.key}.bin` }); }
+    near.sort((a, b) => a.d - b.d); while (this.busy < 8 && near.length) { const t = near.shift(); t.st = 1; const id = ++this.n; this.cb.set(id, t); this.busy++; this.W[id % 4].postMessage({ id, url: `${BASE}tiles/${t.key}.bin` }); }
     for (let i = 0; i < this.opt.uploads && this.up.length; i++) this.build(...this.up.shift());
     for (const t of this.T.values()) if (t.st === 2) { if (t.d > R * 1.25) this.drop(t); else { const L = t.d > this.opt.lod1 * (t.lod === 1 ? .92 : 1) ? 1 : 0; if (L !== t.lod) this.setLod(t, L); t.g.traverse(o => { if (o.userData.far) o.visible = t.d < o.userData.far * this.opt.detail && t.d >= (o.userData.near || 0) * this.opt.detail && !(o.userData.pool && !this.night); }); } }
   }
