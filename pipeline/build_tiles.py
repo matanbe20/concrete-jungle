@@ -2,7 +2,7 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-from config import *
+import met; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
@@ -162,6 +162,8 @@ def tile(key):
     road = safe(shapely.intersection, clip("road", box), land) if not land.is_empty else land
     left = safe(shapely.difference, land, road); parts = []
     lakes = clip("lake", box); left = safe(shapely.difference, left, lakes)
+    if key == met.TILE:
+        g = safe(shapely.intersection, met.plaza(), left); left = safe(shapely.difference, left, g); met.build(m, Z, drape, cells, tree, g); P0 = met.plaza(); up0 = up; up = lambda x, y: np.where(shapely.contains_xy(P0, x, y), met.ground(x, y, Z), up0(x, y))
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
@@ -200,6 +202,9 @@ def tile(key):
                         m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - 1.5, Z(x, y) - .2), lambda x, y: zd(x, y) + .9); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + .9)
     lamps, sig, graph = streets(b, box, m, rng)
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
+    if key == met.TILE:
+        so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
+        tr = np.vstack([tr, met.trees()])
     def lift(a): 
         a = np.array(a, "f8").reshape(len(a), -1) if len(a) else np.zeros((0, 4)); return np.column_stack([a[:, :2], up(a[:, 0], a[:, 1]) if len(a) else np.zeros(0), a[:, 2:]])
     np.savez(WORK / "tiles" / f"{i}_{j}.npz", gV=V, gC=C, gI=I, trees=lift(tr), lamps=lift(lamps), sig=lift(sig), b=B)
@@ -265,7 +270,9 @@ def setup():
 def init(p):
     global S; import pickle; S = pickle.load(open(p, "rb"))
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] == ["only"]:  # rebuild single tiles from the saved state: only 3,6
+    init(WORK / "tiles_state.pkl"); [print(tile(tuple(map(int, a.split(","))))) for a in sys.argv[2:]]
+elif __name__ == "__main__":
     import pickle; t0 = time.time(); (WORK / "tiles").mkdir(exist_ok=True); keys = setup(); print("setup", round(time.time() - t0, 1), flush=True)
     M = set(keys) | {(i + a, j + b) for i, j in keys for a in (-1, 0, 1) for b in (-1, 0, 1)}
     if len(sys.argv) > 1: lo = [int(v) for v in sys.argv[1].split(",")]; M = {k for k in M if lo[0] <= k[0] <= lo[2] and lo[1] <= k[1] <= lo[3]}

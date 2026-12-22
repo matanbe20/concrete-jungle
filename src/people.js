@@ -1,4 +1,4 @@
-import { upload } from './pools.js';
+import { metFloor } from './met.js'; import { upload } from './pools.js';
 // Pedestrians on the real sidewalks (strips between surveyed curbs and walls, pipeline/build_walks.py).
 import * as THREE from 'three/webgpu'; import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'; import { attribute, varying, vec2, vec3, vec4, float, int, ivec2, select, mix, step, floor, fract, dot, normalize, texture, textureLoad, positionLocal, cameraViewMatrix, faceDirection } from 'three/tsl'; import { BASE } from './env.js'; import { layers, gunzip } from './textures.js'; import { U } from './env.js'; import { lampLight, skyVis } from './sky_occ.js'; import { tsGlow } from './ground.js';
 // Walkers are 16 people from the Microsoft Rocketbox library (MIT), baked by pipeline/people.mjs: every vertex has its position and normal for 16 moments of one walk cycle.
@@ -29,7 +29,7 @@ export class People {
     if (!this.near || Math.hypot(cam.x - this.nx, cam.z - this.nz) > 25 || this.nk !== this.keys) { this.nx = cam.x; this.nz = cam.z; this.nk = this.keys; this.near = []; for (const g of this.L.values()) { const [x, z] = this.at(g, g.L / 2, .5); if (Math.hypot(x - cam.x, z - cam.z) > R + g.L / 2) continue; for (let i = Math.ceil(g.L / 40 * (1 + 5 * this.busy(x, z)) * (g.sq ? 7 : 1)); i > 0; i--) this.near.push(g); } }
     for (let i = 0; i < (fill ? 80 + max * .1 : 5 + max * .005) && this.A.length < max && this.near.length; i++) {
       const g = this.near[Math.random() * this.near.length | 0], d = 1.5 + Math.random() * (g.L - 3), r = Math.random(), [x, z] = this.at(g, d, r), q = Math.hypot(x - cam.x, z - cam.z); if (q > R || (!fill && q < 90)) continue;
-      if (Math.random() > .07 + (g.sq ? .43 : .16) * this.busy(x, z)) { this.add(g, d, r, 0); continue; } const k = Math.random(); // most walk; some wait, text, or stand talking face to face
+      if (Math.random() > (g.sq && g.L < 60 ? .72 /* the Met's steps are for lingering */ : .07 + (g.sq ? .43 : .16) * this.busy(x, z))) { this.add(g, d, r, 0); continue; } const k = Math.random(); // most walk; some wait, text, or stand talking face to face
       if (k < .55) this.add(g, d, r, 1 + (Math.random() < .45), { f: Math.random() * 6.283 }); else { const j = Math.min(.45, d - 1); this.add(g, d - j, r, 3, { f: 0, s: 1 }); this.add(g, d + .4, r, Math.random() < .6 ? 3 : 1, { f: 0, s: -1 }); }
     }
     const n = this.M.map(() => [0, 0]), pp = this.h.people, flat = look && Math.abs(look.y) < .45 ? 1 / Math.hypot(look.x, look.z) : 0, T = this.tiles, L = this.L; let m = 0; const A = this.A, N = A.length, step = N > 1500 ? 6 : 3;
@@ -37,7 +37,7 @@ export class People {
       const who = pp[c.w], sp = c.still ? 0 : c.v * c.h * who.stride / who.period, t = c.w8; c.w8 = 0; c.d += sp * c.s * t; c.p = (c.p + c.v * t / who.period) % 1;
       if (c.y == null || c.q < 40 || (c.k = (c.k || 0) + 1) % step === 0) { // exact place on the pavement; far people glide in a straight line in between
         if (!L.has(c.g.id)) continue; if (c.d < 1 || c.d > c.g.L - 1) { c.s *= -1; c.d = Math.min(c.g.L - 1, Math.max(1, c.d)); } let [x, z, dx, dz] = this.at(c.g, c.d, c.r); dx *= c.s; dz *= c.s; if (c.f) { const e = Math.cos(c.f), b = Math.sin(c.f); [dx, dz] = [dx * e - dz * b, dx * b + dz * e]; }
-        c.x = x; c.z = z; c.dx = dx; c.dz = dz; if (c.y == null || !c.still) { const y = T.height(x, z) + .15; c.y = c.y == null ? y : c.y + (y - c.y) * .3; } }
+        c.x = x; c.z = z; c.dx = dx; c.dz = dz; if (c.y == null || !c.still) { const y = metFloor(x, z) ?? T.height(x, z) + .15; c.y = c.y == null ? y : c.y + (y - c.y) * .3; } }
       else { c.x += c.dx * sp * t; c.z += c.dz * sp * t; }
       const x = c.x, z = c.z, q = c.q = Math.hypot(x - cam.x, z - cam.z); if (q > R + 40) continue; A[m++] = c; if (flat && q > 30 && ((x - cam.x) * look.x + (z - cam.z) * look.z) * flat < q * .3) { c.off = 5 + (a & 3); continue; }
       const k = q < (max > 2000 ? 20 : 40) && cam.y - c.y < 40 ? 0 : 1, i = n[c.w][k]++, X = this.M[c.w][k], e = X.instanceMatrix.array, h = c.h, o = i * 16, D = X.geometry.attributes.idat.array, u = i * 4; e[o] = e[o + 5] = e[o + 10] = e[o + 15] = 1; e[o + 12] = x; e[o + 13] = c.y; e[o + 14] = z; D[u] = c.a; D[u + 1] = c.dx * h; D[u + 2] = c.dz * h; D[u + 3] = c.still ? c.still * 2 - 1 + .49 + .49 * Math.sin(this.t * (.5 + c.a * .6) + c.a * 40) : c.p; }

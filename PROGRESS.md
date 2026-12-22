@@ -105,7 +105,8 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Cost of the Times Square crowd on the RTX 5080 at 2560x1440: 5.3 -> 8.5 ms a frame (about 119 fps, measured while other programs were also using the GPU).
 
 - Flatiron Building modelled by hand (`src/flatiron.js`, about 100,000 triangles, about 1 ms a frame): nine units a side, six oriels on floors 7-14, stone base with both lobby entrances, arcade, cornice, balustrade, prow statues and the glass prow shop. Bays and storefronts follow the Landmarks Preservation Commission presentation of 13 April 2021; carved ornament is a procedural pattern, not the real motifs. `tests/test_flatiron.mjs` checks it against the surveyed outline and height.
-- Next, as requested: the Met's Fifth Avenue entrance and stairs; Chinatown and Koreatown; Brooklyn, Manhattan and George Washington Bridges; Empire State Building (shape, day and night colours, antenna); New York Public Library and its entrance.
+- Metropolitan Museum entrance modelled by hand (`src/met.js`, `pipeline/met.py`, about 143,000 triangles, about 0.1 ms a frame): 27 walkable steps fitted to the height survey (within 0.05 m where tested), Hunt's entrance block, the wings on the surveyed outline, the paved plaza with both fountains, planting beds, trees and flagpoles. Facade heights are scaled from a photograph on the surveyed width; banners, carving, niche figures, handrail positions and the planes' exact spots are approximations. `tests/test_met.mjs` walks up the stairs.
+- Next, as requested: Chinatown and Koreatown; Brooklyn, Manhattan and George Washington Bridges; Empire State Building (shape, day and night colours, antenna); New York Public Library and its entrance.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
 
 ## Still open
