@@ -38,6 +38,10 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Colour and light rebalanced against a real photo of the Brooklyn Bridge view (`tools/colour.mjs`). Sky fill light was several times too strong. Darkest 1 % of the image 0.43 -> 0.22 (photo 0.03), median brightness 0.80 -> 0.50 (photo 0.46), mean saturation 0.13 -> 0.24 (photo 0.28). Shadows are still lighter than in the photo.
 - Fixed: glass towers turned solid navy at a distance, and buildings outside Manhattan had black roofs (division by zero). Glass now has silver, gray, blue, green and bronze tints and the same reflection term near and far.
 
+- Street signs: 7,019 signs with 850 real names from the city centerline file, on real sidewalk corners, sharing the signal pole where there is one. Ten sampled crossings checked against OpenStreetMap signals (`tests/test_signs.py`).
+- Landmark finishes: One World Trade Center (blue mirror glass), 3, 4 and 7 WTC, 8 Spruce Street (rippled steel), Woolworth Building and 40 Wall Street (green copper crowns).
+- Fixed: elevated roads and bridge ramps buckled between levels, because survey points of roads above and below were mixed. Each deck now keeps only points a drivable grade can join.
+
 ### Measured performance (2560x1440, Chrome, WebGPU, frame cap off, RTX 5080)
 | View | fps before | fps now | median ms now | draw calls before -> now | M triangles before -> now |
 |---|---|---|---|---|---|
@@ -61,9 +65,6 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Requested: more realistic cars (real proportions, glass, reflections, wheels, lights; proper taxis, buses, vans and trucks)
 - Requested: better night lighting (light pools, headlights on the road, wet reflections, varied window light, lit crowns and bridges)
 - Requested: redo the Times Square billboards, which look bad: varied sizes and shapes at real positions, framed screens, photographic-style and moving content, no cropped or repeated text. Brands stay fictional
-- Requested: street signs at intersections showing the actual street and avenue names
-- Requested: One World Trade Center should be bluish mirror glass that reflects the sky, as in the DUMBO reference photo; it is nearly black now
-- Downtown towers with their real materials (40 Wall Street's green roof, 8 Spruce Street's rippled steel, Woolworth Building)
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Statue of Liberty, Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
 - Address search and building info, cinematic tour, time and weather panel, quality presets

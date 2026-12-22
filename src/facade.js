@@ -34,14 +34,14 @@ export function facadeMaterial(tex, table) {
   const A = varying(textureLoad(table, ivec2(tx, ty)), 'vA').setInterpolation('flat', 'either'), B = varying(textureLoad(table, ivec2(tx.add(1), ty)), 'vB').setInterpolation('flat', 'either'), C = varying(textureLoad(table, ivec2(tx.add(2), ty)), 'vC').setInterpolation('flat', 'either');
   const uv = attribute('fuv', 'vec4').mul(65535 / 64), u = varying(uv.x, 'vu'), W = varying(uv.y, 'vW'), wt = varying(uv.z.sub(32), 'vt'), blind = varying(uv.w.sub(32), 'vbl');
   const nW = varying(normalGeometry, 'vN');
-  const col = property('vec3', 'fCol'), rough = property('float', 'fR'), metal = property('float', 'fM'), emi = property('vec3', 'fE'), nor = property('vec3', 'fN'), aoP = property('float', 'fA');
+  const col = property('vec3', 'fCol'), rough = property('float', 'fR'), metal = property('float', 'fM'), emi = property('vec3', 'fE'), nor = property('vec3', 'fN'), aoP = property('float', 'fA'), cvP = property('float', 'fCv');
   const surf = Fn(() => {
     const P = positionWorld, N = normalize(nW).toVar(), ground = A.x, floors = max(A.z, 1), style = A.w.round(), year = B.x, seed = B.y, retail = B.z, use = B.w, H = C.z;
     const V = normalize(cameraPosition.sub(P)), dist = cameraPosition.sub(P).length(), back = faceDirection.lessThan(0);
     const layer = pick(S.layer, style), jit = hash(seed.mul(9173.3)), tone = hash(seed.mul(411.7));
     const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar();
     const isWall = W.greaterThan(.001).and(abs(N.y).lessThan(.5));
-    col.assign(base); rough.assign(.85); metal.assign(0); emi.assign(vec3(0)); nor.assign(select(back, N.negate(), N)); aoP.assign(skyVis(P.y.sub(ground).add(select(N.y.greaterThan(.5), 6, 0)), 0));
+    cvP.assign(0); col.assign(base); rough.assign(.85); metal.assign(0); emi.assign(vec3(0)); nor.assign(select(back, N.negate(), N)); aoP.assign(skyVis(P.y.sub(ground).add(select(N.y.greaterThan(.5), 6, 0)), 0));
     If(isWall.not(), () => { // roofs: tar, gravel, pavers and light membranes by seed and age
       const ruv = P.xz.div(3.2), g = texture(tex.grounddiff, ruv).depth(int(5)).rgb.mul(2), g2 = mx_noise_float(P.xz.mul(.13)).mul(.5).add(.5);
       const rc = mix(vec3(.085, .083, .08), mix(vec3(.30, .29, .27), vec3(.52, .52, .50), hash(seed.mul(77.7))), step(.42, hash(seed.mul(31.3))));
@@ -106,7 +106,7 @@ export function facadeMaterial(tex, table) {
       const sp = select(glassy.and(isBlind.not()), 1, 0), spC = mix(gtint.mul(1.5).add(mirC.mul(1.5)), frameC, .4); wall.assign(mix(wall, spC, sp.mul(topGap)));
       const ao = mix(1, .72, smoothstep(3, 0, y)).mul(mix(1, arm.x, .6));
       col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, .28, sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
-      emi.assign(glow.mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near)));
+      cvP.assign(cov.mul(glassK)); emi.assign(glow.mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near)));
       const wob = vec3(h1(cell.add(3.1)).sub(.5), h1(cell.add(9.4)).sub(.5), 0).mul(.012), bump = mn.xy.mul(near).mul(cov.oneMinus()).mul(.7);
       nor.assign(normalize(N.add(T.mul(mix(bump.x, wob.x, gk))).add(vec3(0, 1, 0).mul(mix(bump.y, wob.y, gk)))));
       // landmark crowns: Chrysler's stainless steel, Empire State's lit mast
@@ -128,6 +128,23 @@ export function facadeMaterial(tex, table) {
       });
       emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); // street-lamp spill + bounce
       If(back, () => { col.assign(base.mul(md).mul(.8)); rough.assign(.9); emi.assign(vec3(0)); nor.assign(N.negate()); });
+    });
+    // landmark finishes (pipeline/build_looks.py)
+    const look = C.y.sub(100), ly = P.y.sub(ground), LT = normalize(vec3(N.z.negate(), .0001, N.x)), wallK = clamp(float(1).sub(abs(N.y)).mul(4), 0, 1);
+    If(look.greaterThan(.5), () => { const No = select(back, N.negate(), N); // some surveyed towers are stored inside out
+      If(look.lessThan(2.5), () => { // mirror glass: storey lines and panel joints only, the sky does the rest
+        const one = look.lessThan(1.5), fl = fract(ly.div(4.05)), fw = clamp(fwidth(ly.div(4.05)), 1e-4, 1), line = pulse(ly.div(4.05), float(0), float(.10), fw), jw = clamp(fwidth(u.div(1.52)), 1e-4, 1), joint = pulse(u.div(1.52), float(0), float(.05), jw), pane = h1(vec2(floor(u.div(1.52)), floor(ly.div(4.05)))), near = smoothstep(.5, .1, max(fw, jw));
+        const g = select(one, vec3(.30, .47, .72), vec3(.50, .63, .76)).mul(mix(1, pane.mul(.16).add(.92), near)), k = clamp(line.mul(.45).add(joint.mul(.3)), 0, .6);
+        const mast = one.and(ly.greaterThan(416)); col.assign(select(mast, vec3(.30, .31, .33), mix(g, g.mul(.45), k))); metal.assign(select(mast, .5, .92)); rough.assign(select(mast, .45, mix(.10, .3, k))); nor.assign(normalize(No.add(LT.mul(pane.sub(.5).mul(.010).mul(near)))));
+        emi.assign(emi.mul(select(mast, 0, .8)));
+      });
+      If(look.greaterThan(2.5).and(look.lessThan(3.5)).and(wallK.greaterThan(.5)), () => { // folds of steel that drift sideways from floor to floor
+        const w = sin(u.mul(.62).add(sin(ly.mul(.045)).mul(1.9)).add(mx_noise_float(vec2(u.mul(.09), ly.mul(.022))).mul(5))), wu = u.div(2.1), wv = ly.div(3.42), glassy2 = pulse(wu, float(.27), float(.73), clamp(fwidth(wu), 1e-4, 4)).mul(pulse(wv, float(.24), float(.84), clamp(fwidth(wv), 1e-4, 4))).mul(step(.001, cvP.add(step(30, ly))));
+        col.assign(mix(vec3(.60, .61, .62), vec3(.05, .06, .07), glassy2.mul(.85))); metal.assign(mix(.70, 0, glassy2)); rough.assign(mix(.42, .12, glassy2)); nor.assign(normalize(No.add(LT.mul(w.mul(mix(.42, .1, glassy2))))));
+      });
+      If(look.greaterThan(3.5).and(look.lessThan(4.5)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.74, .69, .58).mul(lum.mul(.5).add(.72)), smoothstep(.10, .22, lum))); });
+      const cu = select(look.greaterThan(4.5), smoothstep(221, 223, ly), select(look.greaterThan(3.5), smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
+      col.assign(mix(col, vec3(.20, .43, .35).mul(mx_noise_float(P.mul(vec3(.5, .15, .5))).mul(.18).add(1)), cu)); rough.assign(mix(rough, .7, cu)); emi.assign(emi.mul(cu.oneMinus()));
     });
     return vec4(col, 1);
   });

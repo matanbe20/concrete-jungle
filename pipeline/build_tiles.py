@@ -68,6 +68,23 @@ def ribbon(m, p, d, n, L, w, c, zf, z=.02):
     v = np.concatenate([a, b]); v = np.column_stack([v, zf(v[:, 0], v[:, 1]) + z]); i = np.arange(k); q = k + 1
     m.add(v, c, np.concatenate([np.column_stack([i, i + 1, i + q]), np.column_stack([i + 1, i + q + 1, i + q])]) if d[0] * n[1] - d[1] * n[0] > 0 else np.concatenate([np.column_stack([i, i + q, i + 1]), np.column_stack([i + 1, i + q, i + q + 1])]))
 
+_spots = {}
+def deck_spots(k):
+    """Surveyed points that belong to this deck. Points of roads above, below and beside it lie within metres of it, so keep the
+    heaviest set in which every pair can be joined by a drivable grade (8 %); points on the deck itself count four times."""
+    if k in _spots: return _spots[k]
+    g = S["deck"][1][k]; st_, sp, sz = S["bspot"]; near = st_.query(g.buffer(12), predicate="intersects")
+    if len(near) > 2:
+        P, H = sp[near], sz[near]; w = np.where(shapely.distance(g, shapely.points(P)) < .5, 4.0, 1.0); D = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1]); ok = np.abs(H[:, None] - H[None, :]) <= .08 * D + .9
+        best, pick = -1, None
+        for s0 in np.argsort(-(ok @ w))[:60]:
+            c = ok[s0].copy(); c[s0] = True; got = np.zeros(len(near), bool); got[s0] = True; c[s0] = False
+            while c.any():
+                i = np.nonzero(c)[0]; j = i[np.argmax(w[i] * 1e4 + ok[np.ix_(i, i)] @ w[i])]; got[j] = True; c &= ok[j]; c[j] = False
+            if (t := w[got].sum()) > best: best, pick = t, got
+        near = near[pick]
+    _spots[k] = near; return near
+
 def streets(b, box, m, rng):
     """Lane lines, crosswalks, stop lines, lamps, signals and the traffic graph, from real centerlines."""
     lamps, sig, graph = [], [], []; T, G, P = S["center"]; rt, RG = S["road"]; it, IG = S["inter"]; st = S["signals"]
@@ -153,11 +170,11 @@ def tile(key):
     # elevated roadways: surveyed bridge elevation points
     T, G = S["deck"]
     for k in T.query(box, predicate="intersects"):
-        g = G[k]; st_, sp, sz = S["bspot"]; near = st_.query(g.buffer(12), predicate="intersects")
+        g = G[k]; st_, sp, sz = S["bspot"]; near = deck_spots(k)
         if not len(near): continue
         P, H = sp[near], sz[near]
         def zd(x, y, P=P, H=H):
-            D = (np.asarray(x)[:, None] - P[None, :, 0]) ** 2 + (np.asarray(y)[:, None] - P[None, :, 1]) ** 2; w = 1 / (D + 4) ** 1.5; h = (w * H).sum(1) / w.sum(1); return np.maximum(h, Z(x, y) + .03)
+            D = (np.asarray(x)[:, None] - P[None, :, 0]) ** 2 + (np.asarray(y)[:, None] - P[None, :, 1]) ** 2; w = 1 / (D + 60) ** 1.5; h = (w * H).sum(1) / w.sum(1); return np.maximum(h, Z(x, y) + .03)
         c = shapely.intersection(g, box); drape(m, c, "road", zd, cells, tree)
         for p in polys(c):
             for r in (p.exterior, *p.interiors):

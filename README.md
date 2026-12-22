@@ -22,6 +22,8 @@ uv run python pipeline/build_svf.py
 uv run python pipeline/build_lampmap.py
 uv run python pipeline/export_raw.py
 node pipeline/pack.mjs
+uv run python pipeline/build_looks.py    # landmark finishes
+uv run python pipeline/build_signs.py    # street-name signs
 npm run dev
 ```
 `npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
