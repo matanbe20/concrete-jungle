@@ -97,6 +97,8 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 
 2560x1440, RTX 5080 (far above mid-range): clear, High: 246 / 221 / 197 / 219 fps (Top of the Rock, Fifth Avenue, Times Square, 46th Street). Rain: Times Square 202, Fifth Avenue 217. At the same resolution, Low: 247 Times Square, 297 Top of the Rock; Ultra: 193 and 217. Low also renders at 0.75 scale in use, which these figures leave out.
 
+- Glass toned down after feedback that towers looked like one giant mirror: panes reflect 18-34 % (was 26-50 %), floor bands are mostly matte and tinted, interiors show more.
+
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), bridge traffic, more review rounds
