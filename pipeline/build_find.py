@@ -2,7 +2,7 @@
 Output: public/tiles/find.bin (gzipped JSON, columns to keep it small). Run after export_raw.py. Social-service listings are left out on purpose."""
 import collections, gzip, json, re
 from config import *
-A = json.loads((WORK / "buildings.json").read_text()); ix = {b: i for i, a in enumerate(A) for b in [a["bin"], *a.get("also", [])]}
+A = json.loads((WORK / "buildings.json").read_text()); ix = {b: i for i, a in enumerate(A) if "twin" not in a for b in [a["bin"], *a.get("also", [])]}
 def rows(n):
     with gzip.open(RAW / f"{n}.ndjson.gz", "rt", encoding="utf8") as f:
         for l in f: j = json.loads(l); x, y = to_m.transform(*j["geometry"]["coordinates"][:2]); yield j["properties"], x - OX, y - OY

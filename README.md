@@ -16,9 +16,11 @@ uv sync
 uv run python pipeline/download.py
 uv run python pipeline/build_dem.py
 uv run python pipeline/build_buildings.py
+uv run python pipeline/twins.py            # takes out footprints recorded twice
 uv run --with osmium python pipeline/park_download.py   # benches, fences, hydrants, rocks from OpenStreetMap
 uv run python pipeline/met.py; uv run python pipeline/library.py; uv run python pipeline/washington.py   # stairs and plazas -> src/*.json
 uv run --with osmium python pipeline/quarters_osm.py data/raw/nyc.osm.pbf data/work/quarters_osm.json  # shops and street names in Chinatown and Koreatown
+uv run --with osmium --with pyproj python pipeline/wtc_osm.py && uv run python pipeline/wtc.py   # memorial pools, Oculus, plaza trees and lamps -> src/wtc.json
 uv run python pipeline/build_tiles.py
 uv run python pipeline/terminal.py       # Grand Central's terrace outline and viaduct heights
 uv run python pipeline/bridges.py  # road heights and streets below the three big bridges -> src/bridges.json
@@ -66,7 +68,10 @@ City data is provided by the City of New York without warranty; this project is 
 - Washington Square Arch: built to its published size (73.5 ft high); the city's survey, which records it as one solid block, reads 20.5 m. Its carving is an approximation. The fountain's outline is mapped; its steps, piers and jets are judged from photographs.
 - One World Trade Center: base and roof corners are surveyed; the 541.3 m tip, 1,776 ft, and the fins at its base are published sizes ([Wikipedia](https://en.wikipedia.org/wiki/One_World_Trade_Center)). The antenna's cages, the entrances and the lobby are judged from photographs. The survey still shows low site buildings beside it that are gone today; they are left out.
 - World Trade Center site: pools, Oculus outline and 1,062 trees are from OpenStreetMap. Published sizes: the Oculus's 330 ft skylight ([Architectural Record](https://www.architecturalrecord.com/articles/11556-world-trade-center-transportation-hub)) and 114 rafters ([Wikipedia](https://en.wikipedia.org/wiki/World_Trade_Center_station_(PATH))), and the arts centre's 160 x 160 x 117 ft marble cube on a 21 ft base ([Wikipedia](https://en.wikipedia.org/wiki/Perelman_Performing_Arts_Center)). The curves of the Oculus, the depth of the pools (9.1 m), parapets and marble veining are judged from photographs. The names on the parapets are only suggested as rows of cut letters. The city's terrain survey shows open building pits here; they are levelled from the ground around them. Most light posts on the plaza stand at regular spacing, not at surveyed positions.
-- Glass towers: 37 well-known ones have their real kind of wall (glass, stone or metal piers, bands) and glass colour. No open data gives this for the others, so theirs is picked by age.
+- Lower Manhattan: 21 stone, concrete and metal towers (Brookfield Place, 33 Thomas Street, 130 William, 1 New York Plaza, 60 Wall, 70 Pine, 20 Exchange Place, 140 Broadway and others) have their own wall colour, window size and spacing, judged from photographs; the exact number of windows per floor is not surveyed. 161 Maiden Lane is shown as bare concrete and glass, unfinished.
+- The Winter Garden: the 3D survey has its glass vaults only in pieces. Their radii, heights and steps are read from those pieces and the vaults rebuilt as half circles; the glazing pattern follows photographs. The hall behind the glass is only hinted at.
+- Doubled buildings: 34 footprints in the city's record repeat the height of the tower beside them, although the 3D survey shows a low roof or the tower itself there (the Winter Garden was a 197 m block). They are taken out where the survey covers at least 85 % of the footprint (`pipeline/twins.py`).
+- Glass towers: 48 well-known ones have their real kind of wall (glass, stone or metal piers, bands) and glass colour. No open data gives this for the others, so theirs is picked by age.
 - Weather is a look, not a forecast: "New York now" sets the real time and date, not the current weather. Reflections in wet streets only show things that are on screen.
 - Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
 - Park rocks have their mapped outline but an estimated height. Some shrubs and flowers are filled in by rule inside mapped beds.

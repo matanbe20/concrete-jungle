@@ -16,6 +16,11 @@ const S = {
 const pal = [ // linear-ish wall colours; two alternates per style, blended by the building seed
   [[.235, .125, .085], [.33, .20, .135]], [[.33, .115, .075], [.43, .27, .17]], [[.50, .40, .28], [.36, .185, .12]], [[.62, .58, .50], [.48, .43, .37]], [[.10, .115, .125], [.32, .33, .33]],
   [[.52, .47, .40], [.36, .20, .145]], [[.55, .48, .38], [.44, .33, .235]], [[.42, .43, .43], [.17, .18, .19]], [[.58, .53, .44], [.48, .42, .34]], [[.40, .23, .155], [.50, .42, .32]], [[.66, .65, .62], [.66, .65, .62]], [[.50, .46, .39], [.50, .46, .39]], [[.60, .59, .56], [.60, .59, .56]]];
+// Lower Manhattan's stone, concrete and metal grids (numbers: pipeline/build_looks.py GRID): wall colour, bay width, window half-width, sill, head
+//       0 Brookfield Place granite, 1 130 William's dark concrete, 2 1 New York Plaza, 3 33 Thomas (no windows), 4 60 Wall, 5 limestone, 6 buff brick with dark spandrels, 7 black metal, 8 pale frame, 9 375 Pearl's ribs, 10 tan brick
+const GRID = {
+  wall: [[.50, .415, .305], [.088, .088, .093], [.37, .325, .26], [.40, .325, .275], [.34, .335, .32], [.63, .595, .53], [.47, .385, .29], [.028, .028, .030], [.56, .52, .455], [.62, .60, .56], [.45, .32, .215]],
+  bay: [2.9, 3.2, 2.6, 7.4, 4.6, 2.7, 2.4, 1.7, 3.0, 3.2, 3.0], half: [.30, .37, .31, .1, .44, .25, .25, .42, .38, .17, .27], sill: [.22, .16, .24, .2, .42, .24, .20, .30, .14, .01, .25], head: [.80, .88, .78, .8, .95, .80, .82, .93, .88, .99, .78] };
 const pick = (arr, i) => { let n = float(arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), float(arr[k]), n); return n; };
 const pickC = (arr, i) => { let n = v3(...arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), v3(...arr[k]), n); return n; };
 
@@ -43,8 +48,9 @@ export function facadeMaterial(tex, table) {
   const surf = Fn(() => {
     const P = positionWorld, N = normalize(nW).toVar(), ground = A.x, floors = max(A.z, 1), style = A.w.round(), year = B.x, seed = B.y, retail = B.z, use = B.w, H = C.z;
     const V = normalize(cameraPosition.sub(P)), dist = cameraPosition.sub(P).length(), back = faceDirection.lessThan(0);
+    const grid = C.y.sub(140).round(), gridded = grid.greaterThan(-.5), pickG = (k, was) => select(gridded, pick(GRID[k], grid), was), wool = C.y.equal(104), wfc = grid.equal(0).and(gridded);
     const layer = pick(S.layer, style), jit = hash(seed.mul(9173.3)), tone = hash(seed.mul(411.7));
-    const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar();
+    const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar(); If(gridded, () => { base.assign(pickC(GRID.wall, grid)); });
     const isWall = W.greaterThan(.001).and(abs(N.y).lessThan(.5));
     cvP.assign(0); col.assign(base); rough.assign(.85); metal.assign(0); emi.assign(vec3(0)); nor.assign(select(back, N.negate(), N)); aoP.assign(skyVis(P.y.sub(ground).add(select(N.y.greaterThan(.5), 6, 0)), 0));
     If(isWall.not(), () => { // roofs: tar, gravel, pavers and light membranes by seed and age
@@ -53,15 +59,15 @@ export function facadeMaterial(tex, table) {
       col.assign(rc.mul(g.r.mul(.7).add(.3)).mul(mix(.72, 1.08, g2))); rough.assign(mix(.92, .35, U.wet.mul(g2)));
     }).Else(() => {
       const T = normalize(vec3(N.z.negate(), 0, N.x)).negate(), y = P.y.sub(ground), h1f = select(retail.greaterThan(.5).and(style.notEqual(0)), H.div(floors).mul(1.22).clamp(3.6, 6.5), H.div(floors));
-      const fh = select(floors.greaterThan(1.5), H.sub(h1f).div(max(floors.sub(1), 1)), H), bw0 = pick(S.bay, style).mul(mix(.9, 1.12, hash(seed.mul(57.1)))), n = max(floor(W.div(bw0).add(.35)), 1), bw = W.div(n), slim = W.lessThan(1.3);
+      const fh = select(floors.greaterThan(1.5), H.sub(h1f).div(max(floors.sub(1), 1)), H), bw0 = pickG('bay', select(wool, 1.95, 1).mul(select(wool, 1, pick(S.bay, style).mul(mix(.9, 1.12, hash(seed.mul(57.1))))))), n = max(floor(W.div(bw0).add(.35)), 1), bw = W.div(n), slim = W.lessThan(1.3);
       const fy = y.sub(h1f).div(fh), low = y.lessThan(h1f), bx = u.div(bw);
-      const glassy = style.equal(4).or(style.equal(7)), isBlind = P.y.lessThan(blind).or(blind.greaterThan(-20).and(floors.lessThan(13)).and(h1(vec2(floor(bx).add(3), seed.mul(613))).greaterThan(.4))).and(glassy.not()).or(slim).or(y.lessThan(-.2));
+      const glassy = style.equal(4).or(style.equal(7)), isBlind = gridded.and(grid.equal(3)).or(P.y.lessThan(blind)).or(blind.greaterThan(-20).and(floors.lessThan(13)).and(h1(vec2(floor(bx).add(3), seed.mul(613))).greaterThan(.4))).and(glassy.not()).or(slim).or(y.lessThan(-.2));
       // Few glass towers are glass only: many of the 1955-90 ones have stone or metal piers, or bands of windows between solid strips. 1/2: pale/dark piers, 3/4: pale/dark bands, 0: all glass. Well-known towers get their real finish (build_looks.py), the rest one by age
       const fin = C.y.sub(110).round(), known = fin.greaterThan(-.5), kh = hash(seed.mul(263.7)), old = year.lessThan(1990), kd = select(glassy, select(known, floor(fin.div(5)), select(old, select(kh.lessThan(.26), 1, select(kh.lessThan(.42), 2, select(kh.lessThan(.58), 3, select(kh.lessThan(.68), 4, 0)))), select(kh.lessThan(.09), 1, select(kh.lessThan(.15), 2, select(kh.lessThan(.25), 3, 0))))), 0).mul(select(fin.equal(9).and(H.greaterThan(400)).and(abs(N.x.mul(.485).sub(N.z.mul(.875))).greaterThan(.7)), 0, 1)).toVar(), piers = kd.greaterThan(.5).and(kd.lessThan(2.5)), bands = kd.greaterThan(2.5), solidK = kd.greaterThan(.5), paleK = kd.equal(1).or(kd.equal(3));
-      const hw = select(piers, mix(.27, .35, hash(seed.mul(13.7))), pick(S.half, style).mul(mix(.92, 1.08, hash(seed.mul(13.7))))), sill = select(bands, mix(.34, .44, tone), pick(S.sill, style)), head = pick(S.head, style), deep = pick(S.deep, style);
+      const up_ = floor(y.div(34)).mul(.032).min(.13), hw = pickG('half', select(wool, .30, select(piers, mix(.27, .35, hash(seed.mul(13.7))), pick(S.half, style).mul(mix(.92, 1.08, hash(seed.mul(13.7))))))).add(select(wfc, up_, 0)), sill = pickG('sill', select(wool, .17, select(bands, mix(.34, .44, tone), pick(S.sill, style)))).sub(select(wfc, up_.mul(.7), 0)), head = pickG('head', pick(S.head, style)), deep = pick(S.deep, style);
       const wx = clamp(fwidth(bx), 1e-4, 4), wy = clamp(fwidth(fy), 1e-4, 4), near = smoothstep(.5, .16, max(wx, wy));
       const store = retail.greaterThan(.5).and(low), a0 = select(store, float(.5).sub(.46), float(.5).sub(hw)), a1 = a0.oneMinus(), b0 = select(low, select(store, float(.12), float(.28)), sill), b1 = select(low, select(store, float(.78), float(.80)), head), gy = select(low, y.div(h1f), fy);
-      const deco = style.equal(6).and(hash(seed.mul(23.9)).greaterThan(.35)).or(style.equal(11)).or(C.y.equal(106));
+      const deco = style.equal(6).and(hash(seed.mul(23.9)).greaterThan(.35)).or(style.equal(11)).or(C.y.equal(106)).or(gridded.and(grid.equal(6).or(grid.equal(9))));
       const topGap = smoothstep(wt.sub(.9), wt.sub(1.0), P.y), top = wt.sub(P.y);
       const trump = known.and(fin.equal(4)).and(H.greaterThan(202)).and(H.lessThan(204)); const machF = mix(17, 31, hash(seed.mul(97.3))).floor(), louv = select(glassy.and(floors.greaterThan(26)).and(low.not()).and(hash(seed.mul(151.3)).lessThan(.5)).and(trump.not()), pulse(fy.div(machF).add(hash(seed.mul(19.1))), float(0), float(1).div(machF), wy.div(machF)), 0); // a machinery floor with dark louvres every dozen or two storeys
       const cov = pulse(bx, a0, a1, wx).mul(pulse(gy, b0, b1, select(low, clamp(fwidth(y.div(h1f)), 1e-4, 4), wy))).mul(topGap).mul(select(isBlind, 0, 1)).mul(louv.oneMinus()).toVar();
@@ -69,25 +75,28 @@ export function facadeMaterial(tex, table) {
       const muv = vec2(u, P.y).div(select(layer.lessThan(1.5), 2.1, 3.4)), md = texture(tex.facadediff, muv).depth(int(layer)).rgb.mul(2), arm = texture(tex.facadearm, muv).depth(int(layer)), mn = texture(tex.facadenor, muv).depth(int(layer)).xyz.mul(2).sub(1);
       const big = mx_noise_float(vec2(u.mul(.11).add(seed.mul(100)), P.y.mul(.05))), streak = mx_noise_float(vec2(u.mul(1.7).add(seed.mul(50)), P.y.mul(.07)));
       const wall = base.mul(mix(vec3(1), md, .8)).mul(big.mul(.16).add(1)).mul(streak.mul(.10).add(1)).toVar();
-      wall.assign(select(isBlind.and(glassy.not()), mix(wall, vec3(.30, .15, .105).mul(md), .55), wall));
+      wall.assign(select(isBlind.and(glassy.not()).and(gridded.not()), mix(wall, vec3(.30, .15, .105).mul(md), .55), wall));
       // stone base, belt courses, sills and lintels, cornice
       const trim = mix(base.mul(1.35).add(.05), vec3(.60, .55, .46), .55), masonry = select(glassy.or(isBlind), 0, 1);
       const baseC = select(low, 1, 0).mul(select(style.equal(2).or(style.equal(6)).or(style.equal(8)), 1, 0)), sl = pulse(bx, a0.sub(.035), a1.add(.035), wx).mul(max(pulse(gy, b0.sub(.045), b0, wy), pulse(gy, b1, b1.add(.055), wy))).mul(select(style.equal(5), .25, .85));
       const belt = pulse(fy.div(select(floors.greaterThan(9), 6, 100)), float(0), float(.035), wy.div(6)).mul(select(low, 0, 1));
       wall.assign(mix(wall, trim, clamp(baseC.add(sl).add(belt), 0, 1).mul(masonry)));
       wall.assign(mix(wall, vec3(.115, .115, .115).mul(md.r.mul(.4).add(.6)), pulse(bx, a0, a1, wx).mul(select(deco.and(isBlind.not()).and(low.not()), .82, 0)).mul(topGap)));
+      If(wool, () => { // Woolworth: cream piers run unbroken from the pavement to the crown, every third one deeper; darker panels between the storeys, pale tracery under each setback
+        const strip = pulse(bx, a0.sub(.02), a1.add(.02), wx).mul(select(low, 0, 1)), great = pulse(bx.div(3), float(-.055), float(.055), wx.div(3)).add(pulse(bx.div(3), float(.945), float(1.055), wx.div(3))).min(1), lace = smoothstep(4.4, 4.0, top).mul(pulse(u.div(.65), float(.28), float(.72), clamp(fwidth(u.div(.65)), 1e-4, 4)));
+        wall.assign(vec3(.60, .555, .46).mul(md.r.mul(.25).add(.78)).mul(big.mul(.12).add(1)).mul(streak.mul(.10).add(1))); wall.assign(mix(wall, vec3(.33, .30, .245), strip.mul(.85).mul(smoothstep(3.6, 4.0, top)))); wall.mulAssign(great.mul(.16).add(1)); wall.assign(mix(wall, wall.mul(.45), lace.mul(.8))); });
       const corn = smoothstep(1.35, 1.25, top).mul(masonry).mul(select(style.equal(5).or(style.equal(9)).or(style.greaterThan(9.5)), 0, 1)), cy = top;
       const dent = pulse(u.div(.62), float(.25), float(.75), clamp(fwidth(u.div(.62)), 1e-4, 4)).mul(smoothstep(.55, .6, cy)).mul(smoothstep(1.0, .95, cy));
       wall.assign(mix(wall, trim.mul(mix(1.0, .45, dent)).mul(mix(1, .5, smoothstep(1.0, 1.3, cy))), corn));
       // window: shift the lookup along the view ray by the reveal depth so jambs and heads appear
       const vt = vec3(dot(V, T), V.y, max(dot(V, N), .06)), sx = vt.x.div(vt.z).mul(deep).div(bw), sy = vt.y.div(vt.z).mul(deep).div(select(low, h1f, fh));
       const gx = bx.sub(sx), gz = gy.sub(sy), sameX = step(abs(fract(bx).sub(.5)), .5), px = fract(bx).sub(sx), py = fract(gy).sub(sy);
-      const inG = smoothstep(a0.sub(wx.mul(.5)), a0.add(wx.mul(.5)), px).mul(smoothstep(a1.add(wx.mul(.5)), a1.sub(wx.mul(.5)), px)).mul(smoothstep(b0.sub(wy.mul(.5)), b0.add(wy.mul(.5)), py)).mul(smoothstep(b1.add(wy.mul(.5)), b1.sub(wy.mul(.5)), py)).mul(sameX);
+      const inG = smoothstep(a0.sub(wx.mul(.5)), a0.add(wx.mul(.5)), px).mul(smoothstep(a1.add(wx.mul(.5)), a1.sub(wx.mul(.5)), px)).mul(smoothstep(b0.sub(wy.mul(.5)), b0.add(wy.mul(.5)), py)).mul(smoothstep(b1.add(wy.mul(.5)), b1.sub(wy.mul(.5)), py)).mul(sameX).mul(select(gridded.and(grid.equal(1)), smoothstep(1.06, .94, vec2(px.sub(.5).div(hw), max(py.sub(b1.sub(.30)), 0).div(.30)).length()), 1)); // 130 William: arched windows
       const glassK = mix(float(1), inG, near).toVar();
       // sash bars / mullions
       const qx = px.sub(a0).div(a1.sub(a0)), qy = py.sub(b0).div(b1.sub(b0)), fw = float(.045).div(bw.mul(a1.sub(a0))), fz = float(.05).div(fh.mul(b1.sub(b0))), aax = wx.div(a1.sub(a0)), aay = wy.div(b1.sub(b0));
       const edge = max(max(smoothstep(fw.add(aax), fw, qx), smoothstep(fw.add(aax), fw, qx.oneMinus())), max(smoothstep(fz.add(aay), fz, qy), smoothstep(fz.add(aay), fz, qy.oneMinus())));
-      const midY = smoothstep(fz.mul(.6).add(aay), fz.mul(.6), abs(qy.sub(.5))).mul(select(glassy.or(style.equal(5)), 0, 1)), midX = smoothstep(fw.mul(.5).add(aax), fw.mul(.5), abs(qx.sub(.5))).mul(select(style.equal(5).or(style.equal(9)).or(style.equal(3)), 1, 0));
+      const midY = smoothstep(fz.mul(.6).add(aay), fz.mul(.6), abs(qy.sub(.5))).mul(select(glassy.or(style.equal(5)), 0, 1)), midX = smoothstep(fw.mul(.5).add(aax), fw.mul(.5), abs(qx.sub(.5))).mul(select(style.equal(5).and(gridded.not()).or(style.equal(9)).or(style.equal(3)), 1, 0));
       const frame = max(edge, max(midY, midX)).mul(near);
       // interior mapping
       const cell = vec2(floor(bx).add(seed.mul(971)), select(low, float(-1), floor(fy)).add(floor(N.x.mul(3).add(N.z.mul(5))).mul(17))), r0 = h1(cell), r1 = h1(cell.add(31.7)), r2 = h1(cell.add(77.1));
@@ -122,6 +131,9 @@ export function facadeMaterial(tex, table) {
       col.assign(mix(wall.mul(ao), win, cov)); rough.assign(mix(mix(arm.y, select(solidK, .62, .28), sp), mix(.16, .07, near), gk).sub(U.wet.mul(.2)).clamp(.04, 1)); metal.assign(0);
       cvP.assign(cov.mul(glassK)); emi.assign(mix(glow, U.horizon.mul(.36).mul(core.oneMinus()), open).mul(cov).mul(glassK).mul(mix(1, frame.oneMinus(), near.mul(open.oneMinus()))));
       const wob = vec3(h1(cell.add(3.1)).sub(.5), h1(cell.add(9.4)).sub(.5), 0).mul(.012), bump = mn.xy.mul(near).mul(cov.oneMinus()).mul(.7);
+      If(gridded.and(grid.equal(3)), () => { // 33 Thomas Street: granite shafts, dark recesses between them, two rows of great air vents
+        const slot = pulse(bx, float(.94), float(1.06), wx).add(pulse(bx, float(-.06), float(.06), wx)).min(1), row = max(smoothstep(11.2, 10.8, top).mul(smoothstep(1.8, 2.2, top)), smoothstep(40.8, 41.2, y).mul(smoothstep(50.2, 49.8, y))), vent = row.mul(pulse(bx, float(.18), float(.82), wx)).mul(select(W.greaterThan(5), 1, 0)), seams = pulse(P.y.div(3.7), float(0), float(.02), clamp(fwidth(P.y.div(3.7)), 1e-4, 1));
+        col.assign(mix(mix(col, col.mul(.34), max(slot, seams.mul(.35))), vec3(.022, .023, .026), vent)); });
       nor.assign(normalize(N.add(T.mul(mix(bump.x, wob.x, gk))).add(vec3(0, 1, 0).mul(mix(bump.y, wob.y, gk)))));
       // curtain walls reflect; F is the coating's reflectance, stronger at a glancing angle
       If(glassy.and(isBlind.not()).and(C.y.sub(100).lessThan(.5).or(C.y.sub(100).greaterThan(2.5))).and(back.not()), () => { const Rn = normalize(nor), R = V.negate().add(Rn.mul(dot(V, Rn).mul(2))), F0 = mix(.12, .24, hash(seed.mul(71.9))).mul(select(trump, .62, 1)), F = F0.add(float(1).sub(F0).mul(float(1).sub(max(dot(V, Rn), 0)).pow(5))); const g0 = mix(vec3(1), tintA.div(max(max(tintA.r, tintA.g), tintA.b)), .6);
@@ -135,9 +147,12 @@ export function facadeMaterial(tex, table) {
       emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); // street-lamp spill + bounce
       If(back, () => { col.assign(base.mul(md).mul(.8)); rough.assign(.9); emi.assign(vec3(0)); nor.assign(N.negate()); });
     });
+    If(gridded, () => { const yy = P.y.sub(ground), slope = N.y.greaterThan(.12).and(N.y.lessThan(.96));
+      If(wfc.and(slope).and(yy.greaterThan(H.mul(.80))), () => { col.assign(vec3(.185, .265, .225).mul(mx_noise_float(P.mul(vec3(.35, .12, .35))).mul(.22).add(1))); rough.assign(.72); metal.assign(0); emi.assign(vec3(0)); }); // weathered copper tops
+      If(grid.equal(4).and(slope).and(yy.greaterThan(H.mul(.80))), () => { col.assign(vec3(.045, .05, .056)); rough.assign(.42); emi.assign(vec3(0)); }); /* 60 Wall's dark hipped roof */ });
     // landmark finishes (pipeline/build_looks.py)
     const look = C.y.sub(100), ly = P.y.sub(ground), LT = normalize(vec3(N.z.negate(), .0001, N.x)), wallK = clamp(float(1).sub(abs(N.y)).mul(4), 0, 1);
-    If(look.greaterThan(.5), () => { const No = select(back, N.negate(), N); // some surveyed towers are stored inside out
+    If(look.greaterThan(.5).and(look.lessThan(39)), () => { const No = select(back, N.negate(), N); // some surveyed towers are stored inside out
       If(look.lessThan(2.5), () => { // mirror glass: storey lines and panel joints only, the sky does the rest
         const one = look.lessThan(1.5), fl = fract(ly.div(4.05)), fw = clamp(fwidth(ly.div(4.05)), 1e-4, 1), line = pulse(ly.div(4.05), float(0), float(.10), fw), jw = clamp(fwidth(u.div(1.52)), 1e-4, 1), joint = pulse(u.div(1.52), float(0), float(.05), jw), pane = h1(vec2(floor(u.div(1.52)), floor(ly.div(4.05)))), near = smoothstep(.5, .1, max(fw, jw));
         const g = select(one, vec3(.30, .47, .72), vec3(.50, .63, .76)).mul(mix(1, pane.mul(.16).add(.92), near)), k = clamp(line.mul(.45).add(joint.mul(.3)), 0, .6);
@@ -150,7 +165,7 @@ export function facadeMaterial(tex, table) {
         const w = sin(u.mul(.62).add(sin(ly.mul(.045)).mul(1.9)).add(mx_noise_float(vec2(u.mul(.09), ly.mul(.022))).mul(5))), wu = u.div(2.1), wv = ly.div(3.42), glassy2 = pulse(wu, float(.27), float(.73), clamp(fwidth(wu), 1e-4, 4)).mul(pulse(wv, float(.24), float(.84), clamp(fwidth(wv), 1e-4, 4))).mul(step(.001, cvP.add(step(30, ly))));
         col.assign(mix(vec3(.60, .61, .62), vec3(.05, .06, .07), glassy2.mul(.85))); metal.assign(mix(.70, 0, glassy2)); rough.assign(mix(.42, .12, glassy2)); nor.assign(normalize(No.add(LT.mul(w.mul(mix(.42, .1, glassy2))))));
       });
-      If(look.greaterThan(3.5).and(look.lessThan(4.5)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.74, .69, .58).mul(lum.mul(.5).add(.72)), smoothstep(.10, .22, lum))); });
+      If(look.greaterThan(3.5).and(look.lessThan(4.5)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.66, .61, .505).mul(lum.mul(.5).add(.72)), smoothstep(.10, .22, lum))); });
       If(look.equal(6).or(look.equal(7)), () => { const lum = dot(col, vec3(.3, .6, .1)); col.assign(mix(col, vec3(.60, .565, .49).mul(lum.mul(.6).add(.66)), smoothstep(.12, .24, lum))); }); // plain limestone
       If(look.equal(7).and(N.y.greaterThan(.15)).and(ly.greaterThan(24)), () => { const seam = smoothstep(.42, .5, abs(fract(P.x.mul(CA_).add(P.z.mul(SA_)).div(.75)).sub(.5))).mul(smoothstep(.6, .1, dist.div(400))); col.assign(vec3(.17, .30, .245).mul(mx_noise_float(P.mul(vec3(.12, .3, .12))).mul(.22).add(1)).mul(seam.mul(.25).oneMinus())); rough.assign(.75); }); // Grand Central's green copper roofs
       const five = look.greaterThan(4.5).and(look.lessThan(5.5)), four = look.greaterThan(3.5).and(look.lessThan(4.5)); const cu = select(five, smoothstep(221, 223, ly), select(four, smoothstep(207, 209, ly).mul(select(N.y.greaterThan(.15), 1, .55)), 0));
