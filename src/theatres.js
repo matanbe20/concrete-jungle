@@ -1,9 +1,9 @@
 // Fronts of 36 Broadway theatres on their real walls (pipeline/theatres.py): marquee with a bulb-lit underside, upright name sign, painted posters, poster cases, lobby doors. The shows are invented (pipeline/build_shows.py), the houses' names are in plain lettering.
-import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, texture, select, floor, fract, hash, smoothstep, fwidth, max, positionWorld, normalWorld, cameraPosition, cross, dot } from 'three/tsl'; import { U, BASE } from './env.js'; import { screenLight } from './screenlight.js';
+import { picture } from './picture.js'; import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, texture, select, floor, fract, hash, smoothstep, fwidth, max, positionWorld, normalWorld, cameraPosition, cross, dot } from 'three/tsl'; import { U, BASE } from './env.js'; import { screenLight } from './screenlight.js';
 const METAL = 0, PICTURE = 1, BULBS = 2, DOORS = 3, GOLD = 4, CHASE = 5, A = 4096;
 export const theatreRows = async () => (await fetch(BASE + 'tiles/theatres.json')).json();
 export async function theatres(scene, rows) {
-  const art = await new THREE.TextureLoader().loadAsync(BASE + 'tiles/shows.webp'); art.colorSpace = THREE.SRGBColorSpace; art.flipY = false; art.anisotropy = 8;
+  const art = await picture(BASE + 'tiles/shows.webp'); art.colorSpace = THREE.SRGBColorSpace; art.flipY = false; art.anisotropy = 8;
   const P = [], N = [], Q = [], K = [], I = []; const list = [];
   rows.forEach(([name, e, n, az, w, g, top], i) => {
     const a = az * Math.PI / 180, m = [Math.cos(a), 0, -Math.sin(a)], t = [-Math.sin(a), 0, -Math.cos(a)], W = (u, y, d) => [e + t[0] * u + m[0] * d, g + y, -n + t[2] * u + m[2] * d], dir = (u, y, d) => [t[0] * u + m[0] * d, y, t[2] * u + m[2] * d];

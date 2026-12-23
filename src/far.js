@@ -1,5 +1,5 @@
 // Always-resident distance layer: far Manhattan, neighbouring boroughs, New Jersey and the regional ground map.
-import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, step, smoothstep, clamp, max, min, floor, fract, select, texture, positionWorld, normalGeometry, fwidth, hash, property, positionLocal, textureLoad, ivec2, int } from 'three/tsl'; import { U, BASE } from './env.js'; import { shownPosition } from './facade.js'; import { pulse, sparkle } from './pattern.js'; import { lampLight } from './sky_occ.js';
+import { picture } from './picture.js'; import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, step, smoothstep, clamp, max, min, floor, fract, select, texture, positionWorld, normalGeometry, fwidth, hash, property, positionLocal, textureLoad, ivec2, int } from 'three/tsl'; import { U, BASE } from './env.js'; import { shownPosition } from './facade.js'; import { pulse, sparkle } from './pattern.js'; import { lampLight } from './sky_occ.js';
 function massing() { // simple real-size blocks: floors and bays from true dimensions, no made-up shapes
   const m = new THREE.MeshStandardNodeMaterial(), s = varying(attribute('p4', 'vec4').w).setInterpolation('flat', 'either'), uv = attribute('fuv', 'vec4').mul(65535 / 64), u = varying(uv.x), W = varying(uv.y), top = varying(uv.z.sub(32)), g = varying(uv.w.sub(32)), up = varying(normalGeometry.y); const emi = property('vec3', 'cE'), ro = property('float', 'cR');
   m.colorNode = Fn(() => {
@@ -15,7 +15,7 @@ export class Far {
     this.facade = facade; const id = attribute('tid', 'vec4').mul(255).round(); facade.positionNode = select(textureLoad(this.flag, ivec2(int(id.x), int(id.y))).r.greaterThan(.5), vec3(0), shownPosition());
     this.scene = scene; this.tiles = tiles; this.ctx = massing(); this.done = 0; this.total = 1; }
   async init() {
-    const [j, hb, lb, far] = await Promise.all([fetch(BASE + 'tiles/ctx.json').then(r => r.json()), gun('tiles/ctx_h.bin'), gun('tiles/ctx_l.bin'), fetch(BASE + 'tiles/far.json').then(r => r.json())]); const t = await new THREE.TextureLoader().loadAsync(BASE + 'tiles/ctx.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
+    const [j, hb, lb, far] = await Promise.all([fetch(BASE + 'tiles/ctx.json').then(r => r.json()), gun('tiles/ctx_h.bin'), gun('tiles/ctx_l.bin'), fetch(BASE + 'tiles/far.json').then(r => r.json())]); const t = await picture(BASE + 'tiles/ctx.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), c = texture(t, positionWorld.xz.sub(vec2(j.x0, j.z0)).div(vec2(j.w, j.h))); m.colorNode = c.rgb; m.maskNode = c.a.greaterThan(.5).and(textureLoad(this.flag, ivec2(int(floor(positionWorld.x.div(512)).add(32)), int(floor(positionWorld.z.negate().div(512)).add(32)))).r.lessThan(.5)); m.roughness = .95; m.emissiveNode = c.rgb.mul(vec3(1, .64, .36)).mul(lampLight(vec2(0)).mul(.9).add(.012)).mul(U.night); this.ground(j, new Int16Array(hb), new Uint8Array(lb), m); this.load(far.n);
   }
   ground(j, H, L, mat) {

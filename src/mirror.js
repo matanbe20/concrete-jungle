@@ -1,8 +1,8 @@
 // What coated glass sees: the graded sky, or the real building the reflected ray runs into (8 m height and tone map, pipeline/build_mirror.py)
-import * as THREE from 'three/webgpu'; import { BASE, U } from './env.js';
+import { picture } from './picture.js'; import * as THREE from 'three/webgpu'; import { BASE, U } from './env.js';
 import { Fn, Loop, If, Break, textureLoad, pmremTexture, ivec2, vec2, vec3, float, int, floor, fract, mix, step, smoothstep, max, abs, dot, exp, select, sin, clamp } from 'three/tsl';
 let map, frame; const envs = []; let now = null; export const setMirrorSky = t => { now = t; for (const e of envs) e.value = t; };
-export async function loadMirror() { frame = await (await fetch(BASE + 'tiles/svf.json')).json(); map = await new THREE.TextureLoader().loadAsync(BASE + 'tiles/mirror.png'); map.colorSpace = THREE.NoColorSpace; map.flipY = false; map.generateMipmaps = false; map.minFilter = map.magFilter = THREE.NearestFilter; map.needsUpdate = true; }
+export async function loadMirror() { frame = await (await fetch(BASE + 'tiles/svf.json')).json(); map = await picture(BASE + 'tiles/mirror.png'); map.colorSpace = THREE.NoColorSpace; map.flipY = false; map.generateMipmaps = false; map.minFilter = map.magFilter = THREE.NearestFilter; map.needsUpdate = true; }
 const rnd = p => fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
 // P: point on the glass, N: outward normal of the wall, R: reflected direction, px: size of a pixel on the glass in metres
 export const mirrored = (P, N, R, px) => {
