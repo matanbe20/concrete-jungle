@@ -12,7 +12,7 @@ for (const s of pick) {
 }
 ok('open holes with pavement round them', !holes.length, holes.join('; ') || pick.length + ' checked');
 for (const s of pick.slice(0, 4)) {
-  await go(s); const r = await p.evaluate(async s => { const c = app.ctl, P = app.cam.position, foot = () => P.y - 1.7 - s.y, wait = n => new Promise(r => setTimeout(r, n)); c.mode = 'walk'; P.set(s.x - s.c * 1.5, s.y + 1.7, s.z - s.s * 1.5); app.cam.rotation.set(0, Math.atan2(-s.c, -s.s), 0); const o = [foot()]; c.k.add('KeyW'); await wait(3600); o.push(foot()); c.k.clear(); await wait(300); c.k.add('KeyS'); await wait(3600); c.k.clear(); o.push(foot()); // then from the side: the railing holds
+  await go(s); const r = await p.evaluate(async s => { const c = app.ctl, P = app.cam.position, foot = () => P.y - 1.7 - s.y, wait = n => new Promise(r => { let t = 0, l = performance.now(); const f = () => { const q = performance.now(); t += Math.min(q - l, 100); l = q; t < n ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); /* the app's own time: slow frames count for at most 0.1 s there */ c.mode = 'walk'; P.set(s.x - s.c * 1.5, s.y + 1.7, s.z - s.s * 1.5); app.cam.rotation.set(0, Math.atan2(-s.c, -s.s), 0); const o = [foot()]; c.k.add('KeyW'); await wait(3600); o.push(foot()); c.k.clear(); await wait(300); c.k.add('KeyS'); await wait(3600); c.k.clear(); o.push(foot()); // then from the side: the railing holds
     P.set(s.x + s.c * 2.5 - s.s * (s.w / 2 + 1.1), s.y + 1.7, s.z + s.s * 2.5 + s.c * (s.w / 2 + 1.1)); app.cam.rotation.set(0, Math.atan2(-s.s, s.c), 0); c.k.add('KeyW'); await wait(1500); c.k.clear(); o.push(foot()); c.mode = 'fly'; return o.map(v => +v.toFixed(2)); }, s);
   walks.push([s.n, ...r]);
 }

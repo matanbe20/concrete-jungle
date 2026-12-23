@@ -168,7 +168,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    Williamsburg and Queensboro Bridges: done (`src/eastbridges.js`, shared parts in `src/bridgekit.js`, `pipeline/bridges.py`, `tests/test_bridges.mjs`)
    - Williamsburg: braced steel towers with the outer roads running through their legs, trusses 40 ft deep, four cables with suspenders over the river only, granite anchorages, both red footpaths above the roads. Queensboro: five cantilever spans with their real lengths, double deck, arched frames over the upper road, dark towers with finials, granite piers, kiosks. Cars on every road, people on the footpaths, all of it can be walked
    - Open there: subway trains, the Guastavino vaults (Bridgemarket), the ramps at Second Avenue, the tram towers beside the Queensboro Bridge
-   Next: Guggenheim, High Line, UN
+   Guggenheim Museum: done (`src/guggenheim.js`, `pipeline/guggenheim.py`, `tests/test_guggenheim.mjs`)
+   - The spiral in four bands that lean outward with dark gaps between them, glass dome, the long wall on Fifth Avenue with its lettering, small rotunda with its bronze-edged roof on the pointed slab, round bay, limestone tower; lit windows at night. One can walk under the overhang to the doors
+   - Open there: sunken court along the pavement, the inside
+   Next: High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
 ## Still open
