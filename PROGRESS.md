@@ -87,7 +87,7 @@ Measured at 2560x1440, Chrome, WebGPU, RTX 5080 (far above mid-range; mid-range 
 | Times Square, night | 214 | 194 | 5.9 | 945 | 22.6 | 901 |
 | 46th Street, aerial | 235 | 225 | 5.3 | 706 | 17.7 | 966 |
 
-Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first lap still has one 235 ms hitch.
+Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch on the first lap is gone since the warm-up frame (see "Agreed order of work").
 ## Time and weather panel, quality presets, tour
 - Panel (T): time slider with real sunrise and sunset, "Run the day", "New York now", date (seasons), weather, graphics quality (`src/panel.js`).
 - Weather blends over 3 s. Falling rain, drop rings in puddles, and wet streets that mirror signs, tail lights and shopfronts by screen-space tracing (`src/rain.js`, `src/wet.js`). Fog covers the sky too.
@@ -119,7 +119,23 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Grand Central Terminal (`src/terminal.js`, `pipeline/terminal.py`): 42nd Street front with clock and Mercury group, green copper roofs, upper terrace with balustrades, shops and corner marquee with the eagle below, floodlit at night; the Park Avenue Viaduct is back up on its three steel arches (its roadway had been laid on the ground).
 - Duffy Square (`src/duffy.js`, `pipeline/duffy.py`): 27 red glass steps that glow at night and can be climbed, ticket windows on 47th Street, Father Duffy before his cross; the false hill in the terrain is gone. `tests/test_terminal.mjs` checks both places against the survey.
 
+## Agreed order of work (December 2026)
+1. Performance: stutter on the first flight, WebGL2 fallback, evidence for mid-range cards
+   - Done: a warm-up frame behind the loading screen. Longest frame of the first flight at 2560x1440 on the RTX 5080: 1,286 and 1,556 ms without, 29 and 51 ms with it (`tools/hitch.mjs`, `?nowarm` for the control). Costs 3-9 s of loading and about 220 MB of graphics memory: to be trimmed
+   - WebGL2 fallback run for the first time (`?webgl`, Fifth Avenue view): starts and draws without errors; other views, night and speed still to be checked
+2. Downtown: One World Trade Center and its antenna, memorial pools, Oculus, accuracy of the Lower Manhattan towers (Woolworth crown included)
+   - Done: One World Trade Center (`src/onewtc.js`, `tests/test_onewtc.mjs`): eight tapering faces, louvred base with its glass fins, four entrances, parapet, communications rings, cage mast and beacon. Walkers no longer pass through its walls: the survey stored it inside out, as it did two other towers, and `export_raw.py` turns all three round
+   - Next: memorial pools, plaza trees (1,179 are mapped, 25 were in the model), Oculus, marble cube of the arts centre
+   - Then, asked for on the way: Times Square screens as real light sources (glow by day, light on pavement, people and facades at night); more kinds of people in the crowd, with one figure replaced
+   - Also asked for: the Broadway theatres (marquees, lit signs, posters, crowds before the show), with invented shows and posters; theatre names in plain lettering only
+   - Also asked for: a personal picture on one of the tall screens. It stays in a git-ignored folder and is not published unless the owner says so
+3. Rockefeller Center and Radio City
+4. Ordinary buildings: brownstones, tenements, prewar blocks (doorways, stoops, cornices, storefronts)
+   - Asked for with a photo of an Upper West Side side street: rows of brownstones wherever they really stand (old rowhouse blocks, from the city's building class and year built). Each house its own colour (brown, cream, pink, grey-blue, dark grey); tall stoop with solid sloping side walls, carved newel posts with domed caps and a handrail; arched doorway and parlour windows with iron grilles; rounded and angled bays; heavy cornice; railed area by the basement door, potted shrubs, wall lanterns. On the pavement: street trees in planted beds with low iron fences and flowers
+5. Vessel and Hudson Yards, Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
+6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
+
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (Vessel and others), traffic on the Park Avenue Viaduct and the other bridges, people sitting on the red steps, more review rounds
-- Performance work, WebGL2 fallback (never run)
+- Performance work; WebGL2 fallback beyond the one view checked

@@ -1,6 +1,6 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
 import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { FLATIRON } from './flatiron.js'; import { MOMA_TOWER, ONE57, CURVES, G57 } from './row.js'; import { BOOTH } from './duffy.js'; import { TERMINAL, terminalShift } from './terminal.js';
-import { BENNETT } from './herald.js'; import { MACYS, MACYS_CORNER, macysShift } from './macys.js'; import { MET, metShift } from './met.js'; import { EMPIRE } from './empire.js'; import { LIBRARY, libraryShift } from './library.js'; import { ARCH } from './washington.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
+import { h1, pulse, sparkle } from './pattern.js'; import { ONE_WTC } from './onewtc.js'; import { BENNETT } from './herald.js'; import { MACYS, MACYS_CORNER, macysShift } from './macys.js'; import { MET, metShift } from './met.js'; import { EMPIRE } from './empire.js'; import { LIBRARY, libraryShift } from './library.js'; import { ARCH } from './washington.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
 import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
 import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
@@ -18,10 +18,6 @@ const pal = [ // linear-ish wall colours; two alternates per style, blended by t
   [[.52, .47, .40], [.36, .20, .145]], [[.55, .48, .38], [.44, .33, .235]], [[.42, .43, .43], [.17, .18, .19]], [[.58, .53, .44], [.48, .42, .34]], [[.40, .23, .155], [.50, .42, .32]], [[.66, .65, .62], [.66, .65, .62]], [[.50, .46, .39], [.50, .46, .39]], [[.60, .59, .56], [.60, .59, .56]]];
 const pick = (arr, i) => { let n = float(arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), float(arr[k]), n); return n; };
 const pickC = (arr, i) => { let n = v3(...arr[0]); for (let k = 1; k < arr.length; k++) n = select(i.greaterThan(k - .5), v3(...arr[k]), n); return n; };
-const h1 = Fn(([p]) => { const q = fract(p.xyx.mul(vec3(.1031, .1030, .0973))).toVar(); q.addAssign(dot(q, q.yzx.add(33.33))); return fract(q.x.add(q.y).mul(q.z)); }, { p: 'vec2', return: 'float' });
-// box-filtered periodic pulse: exact coverage at any distance, so window grids never shimmer or pop
-const ip = (t, a, b) => floor(t).mul(b.sub(a)).add(clamp(fract(t).sub(a), 0, b.sub(a)));
-export const pulse = (t, a, b, w) => ip(t.add(w.mul(.5)), a, b).sub(ip(t.sub(w.mul(.5)), a, b)).div(w);
 
 // Slow random patches (0..1, mean .5) on groups of panes, at whatever size still shows: blinds, tenants and crooked panes make real glass walls mottled from any distance
 const patches = (x, y, w, seed) => { const l = max(w.mul(1.5), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }; return mix(at(a), at(a.add(1)), f); };
@@ -29,11 +25,9 @@ export function buildingTable(buf) { // 3 RGBA32F texels per building
   const n = buf.length / 12, W = 768, H = Math.ceil(n / 256), d = new Float32Array(W * H * 4); d.set(buf);
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
-// Lit windows smaller than a pixel: random brightness on ever coarser groups of windows, average 1, so distant towers glitter instead of turning into flat blocks
-export const sparkle = (x, y, w, seed) => { const l = max(w.mul(2.2), 1).log2(), a = floor(l), f = l.sub(a), at = k => { const e = k.exp2(); return fract(sin(floor(x.add(.5).div(e)).mul(12.9898).add(floor(y.add(.5).div(e)).mul(78.233)).add(seed.mul(371.7)).add(k.mul(5.1))).mul(43758.5453)); }, r = mix(at(a), at(a.add(1)), f); return r.pow(4).mul(5.5); };
 // Buildings drawn by a hand-made model instead: their surveyed block collapses to a point on the GPU but still stops walkers and clicks
 const CA_ = .87455, SA_ = .48494;
-const MODELLED = [CATHEDRAL, LIBERTY, FLATIRON, EMPIRE, ARCH, MOMA_TOWER, MACYS_CORNER, BENNETT, BOOTH];
+const MODELLED = [CATHEDRAL, LIBERTY, FLATIRON, EMPIRE, ARCH, MOMA_TOWER, MACYS_CORNER, BENNETT, BOOTH, ONE_WTC];
 // One57: walls stop where the curved crowns begin
 const cut57 = p => { const h = p.y.mul(32767 / 64).add(256 - G57); let y = h; for (const [a, b] of [...CURVES].reverse()) y = select(h.greaterThan(a), b, y); return vec3(p.x, float(y).add(G57 - 256).div(32767 / 64), p.z); };
 export const shownPosition = () => { const id = attribute('p4', 'vec4').w.mul(32767).round().add(32767); let hit = id.equal(MODELLED[0]); for (const b of MODELLED.slice(1)) hit = hit.or(id.equal(b)); const top = id.equal(CHRYSLER).and(positionLocal.y.greaterThan((CROWN_Y - 256) * 64 / 32767)); /* only its crown is replaced */ return select(hit, vec3(0), select(top, vec3(positionLocal.x, (CROWN_Y - 256) * 64 / 32767, positionLocal.z), select(id.equal(MET), metShift(positionLocal), select(id.equal(LIBRARY), libraryShift(positionLocal), select(id.equal(MACYS), macysShift(positionLocal), select(id.equal(ONE57), cut57(positionLocal), select(id.equal(TERMINAL), terminalShift(positionLocal), positionLocal))))))); };

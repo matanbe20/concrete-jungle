@@ -10,6 +10,13 @@ def swap(b, v, i, keep=False):  # keep: add to the surveyed building instead of 
     if keep: r = slice(vo[b], vo[b + 1]); i = np.r_[I[io[b]:io[b + 1]], i + vo[b + 1] - vo[b]]; v, n, d = np.vstack([V[r], v]), np.vstack([N[r], n]), np.vstack([D[r], d])
     s = lambda M, o, new: np.concatenate([M[:o[b]], new.astype(M.dtype), M[o[b + 1]:]]); V, N, D, I = s(V, vo, v), s(N, vo, n), s(D, vo, d), s(I, io, i)
     vo, io = (np.concatenate([o[:b + 1], o[b + 1:] + n - (o[b + 1] - o[b])]) for o, n in ((vo.astype("i8"), len(v)), (io.astype("i8"), len(i))))
+for b in range(len(vo) - 1):  # three surveyed towers (One World Trade Center among them) are stored inside out: walkers would pass through their walls
+    q = I[io[b]:io[b + 1]].reshape(-1, 3)
+    if len(q):
+        v = V[vo[b]:vo[b + 1]].astype("f8"); v = (v - v.mean(0))[q]
+        if np.einsum("ij,ij->", v[:, 0], np.cross(v[:, 1], v[:, 2])) < 0: I[io[b]:io[b + 1]] = q[:, ::-1].ravel(); N[vo[b]:vo[b + 1]] *= -1; print("turned right side out:", b, A[b]["a"])
+_i = I[io[40838]:io[40839]].reshape(-1, 3); _c = V[vo[40838]:vo[40839]].astype("f8")[_i].mean(1) - (-2324.62, -3933.70, 0)  # One World Trade Center: low site buildings the survey joins to its south-east side are gone today
+_k = ~((_c[:, 2] < 12) & ((_c[:, :2] @ [.8698, -.4934] > 33.5) | (_c[:, :2] @ [-.4934, -.8698] > 34))); print("One World Trade Center: annex triangles left out", (~_k).sum()); swap(40838, V[vo[40838]:vo[40839]], _i[_k])
 swap(washington.ARCH, *washington.arch()); swap(duffy.BOOTH, *duffy.solid()); swap(terminal.GCT, *terminal.podium(), True)
 P = np.load(WORK / "props.npy"); (WORK / "raw").mkdir(exist_ok=True); tiles = json.loads((WORK / "tiles.json").read_text()); man = []
 DT = np.load(WORK / "details.npy").astype("f8"); _k = np.floor(DT[:, 1:3] / TS).astype(int); _o = np.lexsort((_k[:, 1], _k[:, 0])); DT = DT[_o]; _k = _k[_o]; _c = np.nonzero(np.concatenate([[True], (_k[1:] != _k[:-1]).any(1), [True]]))[0]; DS = {tuple(_k[a].tolist()): slice(a, b) for a, b in zip(_c[:-1], _c[1:])}

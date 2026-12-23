@@ -6,7 +6,7 @@ An explorable 3D Manhattan in the browser, built with Three.js (WebGPU) from ope
 
 **Status: in progress.** You can fly and walk around the whole island, with simplified real buildings for Brooklyn, Queens, the Bronx and New Jersey. Midtown has had the most visual work. Hand-detailed landmarks, address search, the guided tour and quality presets are not published yet. See [PROGRESS.md](PROGRESS.md) and [PLAN.md](PLAN.md).
 
-Viewpoints: add `?v=topofrock`, `?v=fifth`, `?v=times`, `?v=street46`, `?v=park` or `?v=dumbo` to the address. Use a desktop browser with WebGPU; the WebGL2 fallback is untested.
+Viewpoints: add `?v=topofrock`, `?v=fifth`, `?v=times`, `?v=street46`, `?v=park` or `?v=dumbo` to the address. Use a desktop browser with WebGPU. Browsers without it fall back to WebGL2, which has only been checked from one viewpoint.
 
 ## Run it
 The generated city tiles are not in the repository. Build them first; this downloads several GB.
@@ -64,6 +64,7 @@ City data is provided by the City of New York without warranty; this project is 
 - Empire State Building: massing follows the city's 3D survey. Window bays, ornament, the entrance and the antenna's equipment are proportioned from photographs. Night colours follow a fixed list of traditional dates, not the building's actual lighting calendar.
 - New York Public Library: outline, terrace and roof heights are surveyed; the number of steps is counted from photographs, and statues, lions, ornament and banners are approximations.
 - Washington Square Arch: built to its published size (73.5 ft high); the city's survey, which records it as one solid block, reads 20.5 m. Its carving is an approximation. The fountain's outline is mapped; its steps, piers and jets are judged from photographs.
+- One World Trade Center: base and roof corners are surveyed; the 541.3 m tip, 1,776 ft, and the fins at its base are published sizes ([Wikipedia](https://en.wikipedia.org/wiki/One_World_Trade_Center)). The antenna's cages, the entrances and the lobby are judged from photographs. The survey still shows low site buildings beside it that are gone today; they are left out.
 - Glass towers: 36 well-known ones have their real kind of wall (glass, stone or metal piers, bands) and glass colour. No open data gives this for the others, so theirs is picked by age.
 - Weather is a look, not a forecast: "New York now" sets the real time and date, not the current weather. Reflections in wet streets only show things that are on screen.
 - Fire escapes, cornices, window air-conditioners, awnings and stoops are placed by rule from each building's age and use. Yours may differ.
