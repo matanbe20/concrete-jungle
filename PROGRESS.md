@@ -116,8 +116,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The first 
 - Macy's at Herald Square (`src/macys.js`): 1902 Broadway front, 34th and 35th Street sides, caryatid entrance, pale western blocks with the upright name, the red corner sign, window displays. The James Gordon Bennett Memorial (`src/herald.js`), which the survey had as a plain box, has its niche, Minerva, bell and ringers.
 - Trump Tower and Billionaires' Row (`src/row.js`): bronze glass, terraces with trees, Fifth Avenue entrance and clock; 53 West 53rd's tapering slabs and One57's curved caps by hand; open floors on 432 Park, plain glass faces on 111 West 57th, limestone on 220 Central Park South. `tests/test_midtown.mjs` checks outlines, heights, terrace trees and that no surveyed wall shows through.
 - Times Square plazas are now checked for obstacles every metre, so nobody stands inside the small structures there.
+- Grand Central Terminal (`src/terminal.js`, `pipeline/terminal.py`): 42nd Street front with clock and Mercury group, green copper roofs, upper terrace with balustrades, shops and corner marquee with the eagle below, floodlit at night; the Park Avenue Viaduct is back up on its three steel arches (its roadway had been laid on the ground).
+- Duffy Square (`src/duffy.js`, `pipeline/duffy.py`): 27 red glass steps that glow at night and can be climbed, ticket windows on 47th Street, Father Duffy before his cross; the false hill in the terrain is gone. `tests/test_terminal.mjs` checks both places against the survey.
 
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
-- Hand-detailed landmarks (Vessel, Grand Central, TKTS steps and others), traffic on the other bridges, more review rounds
+- Hand-detailed landmarks (Vessel and others), traffic on the Park Avenue Viaduct and the other bridges, people sitting on the red steps, more review rounds
 - Performance work, WebGL2 fallback (never run)

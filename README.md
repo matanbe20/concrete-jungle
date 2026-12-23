@@ -20,6 +20,7 @@ uv run --with osmium python pipeline/park_download.py   # benches, fences, hydra
 uv run python pipeline/met.py; uv run python pipeline/library.py; uv run python pipeline/washington.py   # stairs and plazas -> src/*.json
 uv run --with osmium python pipeline/quarters_osm.py data/raw/nyc.osm.pbf data/work/quarters_osm.json  # shops and street names in Chinatown and Koreatown
 uv run python pipeline/build_tiles.py
+uv run python pipeline/terminal.py       # Grand Central's terrace outline and viaduct heights
 uv run python pipeline/bridges.py  # road heights and streets below the three big bridges -> src/bridges.json
 uv run python pipeline/build_details.py  # fire escapes, cornices, awnings, park furniture
 uv run python pipeline/build_letters.py  # outlines of the lettering on Macy's and Trump Tower (needs Windows fonts)
@@ -77,6 +78,8 @@ City data is provided by the City of New York without warranty; this project is 
 - Brooklyn, Queens, Bronx and New Jersey buildings are simplified blocks with their recorded height; the smallest are left out. 23,013 New Jersey buildings have no recorded height and use their floor count or a 7.5 m default.
 - Park trees stand where a 1 m canopy height map shows canopy, one per roughly 5 m, so positions within dense woods and all park tree species are approximate.
 - Macy's, Trump Tower, 53 West 53rd Street, One57 and the James Gordon Bennett Memorial stand on their surveyed outlines and heights; what the survey does not show is worked out from photographs. The diagonal frame of 53 West 53rd is approximate, caryatids and bronzes are simplified, names are in plain lettering without logos, and shop displays are invented.
+- Grand Central Terminal keeps its surveyed outline, roofs, terrace, viaduct road heights and the 66.0 m top of its sculpture group; the 13 ft clock is a published size. Column, window and arch sizes are scaled from photographs, sculpture and relief are simplified, the side walls' window rhythm, the shops and the inside of the arches are approximate, and there is no interior. No cars drive on the viaduct yet.
+- The red steps in Duffy Square follow the surveyed outline and 16 ft height, with the published 27 steps. The terrain survey had a false hill there, which is levelled from the ground around it. Ticket windows, boards and the Father Duffy statue are simplified from photographs.
 - Shop signs in Chinatown and Koreatown carry invented names. Kind of trade and language follow the nearest shop in OpenStreetMap, so a given shop front is typical rather than exact. The lanterns over Mott, Pell, Doyers and Bayard Streets are shown as reported in 2021; statues there are simplified.
 - The Brooklyn, Manhattan and George Washington Bridges follow surveyed road heights (within 0.6 m of every survey point) and published tower sizes; members, ornament and the height of the Brooklyn Bridge promenade above its roads are judged from photographs. In Brooklyn their approaches come down to the ground earlier than in reality, no trains run on the Manhattan Bridge, and the New Jersey half of the George Washington Bridge mirrors the New York half. The other bridges are simpler and carry no traffic.
 - Street lamps are placed at regular spacing along real curbs, not at surveyed positions. Cars and people are simulated.

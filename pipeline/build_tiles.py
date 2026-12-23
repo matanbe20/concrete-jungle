@@ -2,11 +2,12 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges; from config import *
+import met, library, washington, bridges, duffy, terminal; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
 _dem = None
-def Z(x, y):
+def Z(x, y): return duffy.level(x, y, raw_z(x, y))
+def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))
     a, m = _dem; c = np.clip((np.asarray(x) - m["x0"]) / 2, 0, a.shape[1] - 1.001); r = np.clip((m["y1"] - np.asarray(y)) / 2, 0, a.shape[0] - 1.001)
@@ -168,6 +169,7 @@ def tile(key):
         g = safe(shapely.intersection, library.region(), left); left = safe(shapely.difference, left, g); library.build(m, box, drape, cells, tree, g); P1 = library.region(); up1 = up; up = lambda x, y: np.where(shapely.contains_xy(P1, x, y), np.where(library.frame(x, y)[1] < library.EDGE, library.TER, library.walk(x, y)), up1(x, y))
     if key in washington.TILES:
         g = safe(shapely.intersection, washington.region(), left); left = safe(shapely.difference, left, g); washington.build(m, box, drape, cells, tree, g, up)
+    if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
@@ -200,10 +202,12 @@ def tile(key):
         c = shapely.intersection(g, box); drape(m, c, "road" if k < S["walks0"] else "sidewalk", zd, cells, tree); ends = shapely.union_all([shapely.boundary(bridges.zone(v)) for v in bridges.BR.values()]).buffer(.3)
         for p in polys(c):
             for r in (p.exterior, *p.interiors):
-                l0 = shapely.difference(shapely.LineString(r.coords), ends)
-                for l in shapely.get_parts(shapely.intersection(l0, inner)):
+                l0 = shapely.difference(shapely.LineString(r.coords), ends); sets = [(l0, 1.5, .9)]
+                if shapely.intersects(l0, terminal.ZONE):  # round Grand Central the model brings its own edges: no parapet between adjoining pieces, only a low rim elsewhere
+                    more = [G[o] for o in T.query(g.buffer(1), predicate="intersects") if o != k and len(deck_spots(o))]; sets = [(shapely.difference(l0, terminal.ZONE), 1.5, .9), (shapely.difference(shapely.intersection(l0, terminal.ZONE), shapely.union_all(more).buffer(.4)), .5, .1)]
+                for l, lo, hi in ((l, lo, hi) for q, lo, hi in sets for l in shapely.get_parts(shapely.intersection(q, inner))):
                     if l.geom_type == "LineString" and l.length > .05:
-                        m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - 1.5, Z(x, y) - .2), lambda x, y: zd(x, y) + .9); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + .9)
+                        m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - lo, Z(x, y) - .2), lambda x, y: zd(x, y) + hi); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + hi)
     lamps, sig, graph = streets(b, box, m, rng)
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
     if key in washington.TILES: tr = tr[~shapely.contains_xy(shapely.union(washington.solid().buffer(2.5), washington.world(shapely.box(-13, -24, 13, 13))), tr[:, 0], tr[:, 1])]  # the canopy height map takes the arch itself for a tree
@@ -248,7 +252,7 @@ def setup():
     # a roadbed whose surveyed bridge points stand well above the terrain is a bridge deck, not a street on the ground
     lift = sp[:, 2] - Z(xy[:, 0], xy[:, 1]); hi = np.zeros(len(g), bool)
     for i in np.nonzero(c == "350000")[0]:
-        k = S["bspot"][0].query(g[i], predicate="intersects"); hi[i] = len(k) > 1 and np.median(lift[k]) > 4
+        k = S["bspot"][0].query(g[i], predicate="intersects"); hi[i] = len(k) > 1 and (np.median(lift[k]) > 4 or P[i]["source_id"] == terminal.VIADUCT)  # half of the Park Avenue Viaduct is a ramp on solid ground
     wa = [q for f in nd("hydro") if f["properties"]["feat_code"] in ("2620", "2660") for q in polys(local(shapely.from_geojson(json.dumps(f["geometry"]))))]; wt = STRtree(wa)
     for i in np.nonzero((c == "350000") & ~hi)[0]: hi[i] = sum(shapely.intersection(shapely.make_valid(g[i]), wa[j]).area for j in wt.query(g[i], predicate="intersects")) > 400  # no street runs on the water
     g = bridges.cut(g)

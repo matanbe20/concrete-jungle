@@ -3,7 +3,7 @@
 import concurrent.futures as cf, json, pickle, sys, time, numpy as np, shapely
 from shapely import STRtree
 from config import *
-import met, library, washington
+import met, library, washington, duffy, terminal
 MET = shapely.union_all([met.plaza(), library.region(), washington.region()]); STEP, D = 3., .4; TS = 512
 SQUARE = [([[-84, 796], [92, 1389]], 14), ([[-143, 846], [219, 1494]], 14)]; line = lambda a, b, o: [(met.C + s * met.U + o * met.W).round(1).tolist() for s in (a, b)]
 SQUARE += [(line(-150, 150, 24.5), 4), (line(-28, 28, 13), 9)]  # the Met: along the plaza, and people on its steps  # Times Square plazas: lines down the middle
@@ -11,6 +11,7 @@ LIB = lambda a, b, w: [(library.C + u * library.U + w * library.W).round(1).toli
 SQUARE += [(LIB(-54, 15, 63), 4), (LIB(18, 58, 63), 4), (LIB(-10, 14, 54.5), 3)]  # the Public Library's terrace, and people on its steps
 WSQ = lambda *P: [(washington.C + x * washington.X + z * washington.ZZ).round(1).tolist() for x, z in P]
 SQUARE += [(WSQ((0, -14), (0, 40)), 5), (WSQ(*[(washington.F[0] + 18.5 * np.cos(a), washington.F[1] + 18.5 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 25)]), 6), (WSQ((-60, 54.3), (-22, 54.3)), 3), (WSQ((20, 54.3), (60, 54.3)), 3)]  # Washington Square: through the arch, round the fountain, the paths either side
+SQUARE += [([duffy.at(.5, 0).tolist(), duffy.at(.5, 1.03).tolist()], 5.5)]  # the red steps in Duffy Square
 def init():
     global S, ROOF
     S = pickle.load(open(WORK / "tiles_state.pkl", "rb")); B = np.load(WORK / "buildings.npz"); V, I, vo, io = B["V"], B["I"], B["vo"], B["io"]
@@ -21,8 +22,8 @@ def blocked(P):  # everything people cannot stand on around these streets (they 
     a = np.concatenate(P); box = shapely.box(*(a.min(0) - 60), *(a.max(0) + 60)); L = []
     for T in (S["road"][0], ROOF, *(S[n][0] for n in ("water", "lake", "grass", "bed", "pool", "court"))):
         g = T.geometries[T.query(box, predicate="intersects")]
-        if len(g): u = shapely.union_all(shapely.intersection(shapely.make_valid(g), box)); u = shapely.difference(u, MET) if T is S["grass"][0] else shapely.difference(u, washington.opening()) if T is ROOF else u; shapely.prepare(u); L.append(u)
-    g = shapely.union_all([met.solid(), library.solid(), washington.solid()]); shapely.prepare(g); return L + [g]
+        if len(g): u = shapely.union_all(shapely.intersection(shapely.make_valid(g), box)); u = shapely.difference(u, MET) if T is S["grass"][0] else shapely.difference(u, shapely.union(washington.opening(), duffy.quad())) if T is ROOF else u; shapely.prepare(u); L.append(u)
+    g = shapely.union_all([met.solid(), library.solid(), washington.solid(), shapely.Point(*duffy.STATUE).buffer(2.6), shapely.Polygon([terminal.en(*p) for p in ((-3, -14.5), (88.6, -14.5), (88.6, 0), (-3, 0))]), shapely.Polygon([terminal.en(*p) for p in ((36, -46.5), (50.8, -46.5), (50.8, -89.5), (36, -89.5))])]); shapely.prepare(g); return L + [g]
 def side(P, f, w, o, reach, L, wide=9):
     d = np.diff(P, axis=0); l = np.hypot(*d.T); s = np.concatenate([[0], np.cumsum(l)]); n = int(s[-1] // STEP)
     if n < 5: return []
