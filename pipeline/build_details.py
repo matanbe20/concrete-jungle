@@ -5,7 +5,7 @@ import json, pickle, sys, numpy as np, shapely
 from shapely import STRtree
 from config import *
 from build_tiles import Z as dem, local
-KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower".split())}
+KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower railb railh string pile lampb lamph".split())}
 rng = np.random.default_rng(11); OUTR = []
 def put(k, x, n, z, ry, sx=1, sy=1, sz=1, seed=None):
     x = np.atleast_1d(np.asarray(x, "f8")); m = len(x); f = lambda v: np.broadcast_to(np.asarray(v, "f8"), m)
@@ -60,7 +60,7 @@ def buildings(then=None):
     i = np.nonzero(big & (st == 0) & (use < 1.5) & (ret < .5) & (fl >= 3) & (fl <= 6) & (W > 4) & (W < 9.5) & (bl < g + 2) & (yr < 1925))[0]; e = P(i, np.where(r[i, 5] < .85, .5, k[i] - .5) * bw[i]); put("stoop", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], np.clip(bw[i] / 2.15, .8, 1.15), 1, 1, seed[i])
     if then: then(locals())
 
-import washington, wtc; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand
+import washington, wtc, hudson; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand
 def parks():
     P = json.loads((RAW / "park_osm.json").read_text()); by = {}
     for k, t, g in P: by.setdefault(k, []).append((t, g))
@@ -68,20 +68,20 @@ def parks():
     xy = lambda L: np.column_stack(to_m.transform(*np.asarray(L, "f8").reshape(-1, 2).T)) - (OX, OY)
     foot = STRtree(local(shapely.from_geojson([json.dumps(json.loads(l)["geometry"]) for l in __import__("gzip").open(RAW / "footprints.ndjson.gz", "rt", encoding="utf8") if json.loads(l)["geometry"]])))
     def free(p, r=0): h = np.unique(foot.query(shapely.points(p), predicate="within")[0]); m = np.ones(len(p), bool); m[h] = False; return m & (dem(p[:, 0], p[:, 1]) > .3)
-    WT, WG = S["water"]; dry = lambda p: ~np.isin(np.arange(len(p)), WT.query(shapely.points(p), predicate="within")[0]); free0 = free; free = lambda p: free0(p) & dry(p)
+    WT, WG = S["water"]; dry = lambda p: ~np.isin(np.arange(len(p)), WT.query(shapely.points(p), predicate="within")[0]); free0 = free; free = lambda p: free0(p) & (dry(p) | hudson.dry(p))
     PT, PG = S["path"]; grass = S["grass"][0]; z = lambda p: dem(p[:, 0], p[:, 1]) + .15
     by = {**by, **pts}; p = xy([g for _, g in by["amenity=bench"]]); dr = np.array([float(t["direction"]) if str(t.get("direction", "")).replace(".", "").isdigit() else np.nan for t, _ in by["amenity=bench"]]); f = free(p); p, dr = p[f], dr[f]
     near = PT.nearest(shapely.points(p)); c = shapely.get_coordinates(shapely.line_interpolate_point(shapely.boundary(PG[near]), shapely.line_locate_point(shapely.boundary(PG[near]), shapely.points(p)))); ins = shapely.contains_xy(PG[near], p); d = (c - p) * np.where(ins, -1, 1)[:, None]; far = np.hypot(*(c - p).T) > 9
     # a bench off the path faces it; one on the path faces across it, away from the nearer edge
     ry = np.where(~np.isnan(dr), np.radians(180 - dr), np.where(far, (p[:, 0] * 7.3) % 6.28, np.arctan2(d[:, 0], -d[:, 1]))); put("bench", p[:, 0], p[:, 1], z(p), ry)
-    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & free(p) & ~shapely.contains_xy(wtc.SITE, p[:, 0], p[:, 1])]; put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
+    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & ~hudson.inregion(p) & free(p) & ~shapely.contains_xy(wtc.SITE, p[:, 0], p[:, 1])]; put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
     for k, o in (("amenity=waste_basket", "basket"), ("leisure=picnic_table", "table"), ("emergency=fire_hydrant", "hydrant"), ("barrier=bollard", "bollard"), ("natural=shrub", "shrub"), ("man_made=flagpole", "flag")): p = xy([g for _, g in by[k]]); p = p[free(p)]; put(o, p[:, 0], p[:, 1], z(p), rng.random(len(p)) * 6.28, 1, 1, 1)
     for k, o, hh in (("barrier=fence", "fence", 1.15), ("barrier=hedge", "hedge", 1.0), ("barrier=wall", "wall", 1.0), ("barrier=retaining_wall", "wall", .8)):
         L = 0
         for t, g in by[k]:
             try: h = float(str(t.get("height", hh)).split()[0])
             except ValueError: h = hh
-            q = shapely.get_coordinates(shapely.segmentize(shapely.LineString(xy(g)), 2.4)); a, b = q[:-1], q[1:]; l = np.hypot(*(b - a).T); m = (a + b) / 2; ok = (l > .1) & free(m) & ~shapely.contains_xy(FOUNTAIN, m)
+            q = shapely.get_coordinates(shapely.segmentize(shapely.LineString(xy(g)), 2.4)); a, b = q[:-1], q[1:]; l = np.hypot(*(b - a).T); m = (a + b) / 2; ok = (l > .1) & free(m) & ~shapely.contains_xy(FOUNTAIN, m) & ~(hudson.railed(m) & (o == "fence"))
             if ok.any(): u = (b - a)[ok] / l[ok, None]; put(o, m[ok, 0], m[ok, 1], np.minimum(z(a[ok]), z(b[ok])) - .05, np.arctan2(u[:, 1], u[:, 0]), l[ok] * 1.02, np.clip(h, .3, 4), 1); L += ok.sum()
         print(o, L)
     for k, o, sp in (("area:natural=scrub", "shrub", 2.6), ("area:natural=shrubbery", "shrub", 1.7), ("area:landuse=flowerbed", "flower", .9)):
@@ -94,4 +94,4 @@ def parks():
                 if len(p): put(o, p[:, 0], p[:, 1], z(p) - .03, rng.random(len(p)) * 6.28, 1, .7 + .6 * rng.random(len(p)), 1); A += len(p)
         print(o, A)
 if __name__ == "__main__":
-    buildings(); parks(); R = np.concatenate(OUTR); R = R[np.isfinite(R).all(1)]; np.save(WORK / "details.npy", R.astype("f4")); print({k: int((R[:, 0] == i).sum()) for k, i in KIND.items()}, len(R))
+    buildings(); parks(); hudson.furnish(put, dem, S["road"][0], STRtree(local(shapely.from_geojson([json.dumps(json.loads(l)["geometry"]) for l in __import__("gzip").open(RAW / "footprints.ndjson.gz", "rt", encoding="utf8") if json.loads(l)["geometry"]])))); R = np.concatenate(OUTR); R = R[np.isfinite(R).all(1)]; np.save(WORK / "details.npy", R.astype("f4")); print({k: int((R[:, 0] == i).sum()) for k, i in KIND.items()}, len(R))

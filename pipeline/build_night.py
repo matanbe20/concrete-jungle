@@ -20,6 +20,8 @@ Q = np.array(Q); ok = (Q[:, 0] > X0) & (Q[:, 0] < X0 + WW) & (-Q[:, 1] > Z0) & (
 np.round(np.column_stack([A[:, 0], A[:, 2], -A[:, 1]]) * 2).astype("<i2").tofile(OUT / "lamps.bin"); print("lamps Manhattan", len(M), "other boroughs", len(Q))
 R = 4; W, H = int(WW / R), int(HH / R); G = np.zeros((H, W), "f4"); c, r = (A[:, 0] - X0) / R - .5, (-A[:, 1] - Z0) / R - .5; ci, ri = np.floor(c).astype(int), np.floor(r).astype(int); fc, fr = c - ci, r - ri
 for dc, dr, w in ((0, 0, (1 - fc) * (1 - fr)), (1, 0, fc * (1 - fr)), (0, 1, (1 - fc) * fr), (1, 1, fc * fr)): np.add.at(G, (np.clip(ri + dr, 0, H - 1), np.clip(ci + dc, 0, W - 1)), w)
+import wtc; q = np.array(wtc.W["lamps"]); d = np.load(WORK / "details.npy"); d = d[(d[:, 0] == 22) | (d[:, 0] == 23)]  # light posts of the World Trade Center plaza; lanterns of the Hudson esplanades (lampb, lamph in build_details.py)
+for x, y, w in ((q[:, 0], q[:, 1], .45), (d[:, 1], d[:, 2], .4)): np.add.at(G, (((-y - Z0) / R).astype(int).clip(0, H - 1), ((x - X0) / R).astype(int).clip(0, W - 1)), w)
 m = gaussian_filter(G, 1.25) * 7.5 + gaussian_filter(G, 3.6) * 22; Image.fromarray((np.clip(m / 2, 0, 1) ** .5 * 255).astype("u1")).save(OUT / "lamp.png", optimize=True)
 B = json.loads((WORK / "buildings.json").read_text()); S = np.zeros((HH // 16, WW // 16), "f4")
 def mark(x, n, h, a): 

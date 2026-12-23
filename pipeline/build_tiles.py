@@ -2,11 +2,11 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal, wtc; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc, hudson; from config import *
 TS, CELL = 512, 8
-CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite".split())}
+CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite timber esplanade cycle deckedge riprap under".split())}
 _dem = None
-def Z(x, y): return wtc.level(x, y, duffy.level(x, y, raw_z(x, y)))
+def Z(x, y): return hudson.level(x, y, wtc.level(x, y, duffy.level(x, y, raw_z(x, y))))
 def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))
@@ -170,10 +170,11 @@ def tile(key):
     if key in washington.TILES:
         g = safe(shapely.intersection, washington.region(), left); left = safe(shapely.difference, left, g); washington.build(m, box, drape, cells, tree, g, up)
     if key in wtc.TILES: left = safe(shapely.difference, left, wtc.region()); g = safe(shapely.intersection, wtc.rim(), left); left = safe(shapely.difference, left, g); drape(m, g, "granite", up, cells, tree)  # the memorial pools: src/wtc.js draws what is inside
+    left = hudson.cycle(m, box, left, drape, cells, tree, up, ribbon)
     if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
-    pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
+    left = hudson.ground(m, box, left, drape, cells, tree, up, ribbon, clip); pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw); hudson.undersides(m, box)
     drape(m, road, "road", Z, cells, tree)
     for q in polys(parts[0][1]): outcrop(m, q, up)
     for k, g in parts[1:] + [("pier", pr), ("sidewalk", sw), *wtc.paving(left)]: drape(m, g, k, up, cells, tree)
@@ -189,7 +190,7 @@ def tile(key):
         for r in (p.exterior, *p.interiors):
             r = shapely.LineString(r.coords if r.is_ccw else r.coords[::-1])
             for l in shapely.get_parts(shapely.intersection(r, inner)):
-                if l.geom_type == "LineString" and l.length > .05: m.strip(l, "bulkhead", lambda x, y: np.full(len(x), -4.0), up)
+                if l.geom_type == "LineString" and l.length > .05 and not hudson.edges(m, l, up): m.strip(l, "bulkhead", lambda x, y: np.full(len(x), -4.0), up)
     for p in polys(lakes):
         q = np.asarray(p.exterior.coords); lv = float(np.percentile(Z(q[:, 0], q[:, 1]), 20)) - .1; m.poly(p, "lake", lambda x, y: np.full(len(x), lv))
     # elevated roadways: surveyed bridge elevation points
@@ -212,7 +213,7 @@ def tile(key):
     lamps, sig, graph = streets(b, box, m, rng)
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
     if key in washington.TILES: tr = tr[~shapely.contains_xy(shapely.union(washington.solid().buffer(2.5), washington.world(shapely.box(-13, -24, 13, 13))), tr[:, 0], tr[:, 1])]  # the canopy height map takes the arch itself for a tree
-    tw = wtc.trees(Q, b); tr = np.vstack([tr, tw[:, :5]])
+    tr = tr[~hudson.craft(tr)]; tr = np.vstack([tr, hudson.trees(tr, b)]); tw = wtc.trees(Q, b); tr = np.vstack([tr, tw[:, :5]])
     if key == met.TILE:
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
@@ -249,6 +250,7 @@ def park_trees(parks, street):
     g = np.random.default_rng(5).choice([0, 1, 1, 1, 3, 2, 4], len(P), p=[.2, .2, .2, .15, .12, .08, .05]); print("park trees", len(P), "median height", np.median(h).round(1), flush=True)
     return np.column_stack([P, h * 1.6, g, h])
 def setup():
+    (WORK / "hudson.pkl").unlink(missing_ok=True)  # written by hudson.prepare() below: never start from an older one
     global S; S = {}; codes = lambda P, k, v: np.array([str(p.get(k)) in v for p in P])
     def reg(n, g): g = np.array([x for x in g if not x.is_empty], object); S[n] = (STRtree(g), g)
     g, P = load("roadbed"); c = np.array([p["sub_code"] for p in P]); sp = np.array([(*f["geometry"]["coordinates"][:2], float(f["properties"]["elevation"]) * FT) for f in nd("spots") if f["properties"]["sub_code"] == "300020"]); x, y = to_m.transform(sp[:, 0], sp[:, 1]); xy = np.column_stack([x - OX, y - OY]); S["bspot"] = (STRtree(shapely.points(xy)), xy, sp[:, 2])
@@ -263,10 +265,12 @@ def setup():
     g, P = load("sidewalk"); g, on = bridges.cut(g, True); reg("sidewalk", g[~on]); reg("deck", np.r_[dk, g[on]]); S["walks0"] = sum(not x.is_empty for x in dk)  # what is left of a bridge's own walkway is raised as well
     g, P = load("parks"); c = np.array([p["sub_code"] for p in P]); land = np.isin(c, ["498000", "498500", "495000"]); PK = g[land]; paved = np.array([p.get("landuse") == "Triangle/Plaza" for p in P]); OS = json.loads((RAW / "park_osm.json").read_text())
     def areas(*K): return [q for k, t, a in OS if k in K for r in a for q in polys(shapely.make_valid(local(shapely.Polygon(r[0], [h for h in r[1:] if len(h) > 3]))))]
-    reg("grass", np.array([*g[land & ~paved], *areas("area:landuse=grass", "area:leisure=garden", "area:natural=scrub", "area:natural=shrubbery")], object)); reg("bed", areas("area:landuse=flowerbed")); reg("sand", areas("area:natural=sand", "area:natural=beach")); reg("rock", areas("area:natural=bare_rock"))
+    hyd, HP = load("hydrostruct"); hp = [q for q, p in zip(hyd, HP) if p["feat_code"] == "2800"]; wat, WP = load("hydro"); PIERS = hudson.prepare(raw_z, hp, [q for q, p in zip(wat, WP) if p["feat_code"] in ("2620", "2660")]); REG = hudson.state()["region"]
+    lawns = [shapely.difference(q, REG) if shapely.intersects(q, REG) else q for q in g[land & ~paved]]  # along the Hudson only what the map shows as lawn is lawn: the rest of those parks is paved
+    reg("grass", np.array([*lawns, *areas("area:landuse=grass", "area:leisure=garden", "area:natural=scrub", "area:natural=shrubbery")], object)); reg("bed", areas("area:landuse=flowerbed")); reg("sand", areas("area:natural=sand", "area:natural=beach")); reg("rock", areas("area:natural=bare_rock"))
     reg("court", g[np.isin(c, ["491000", "491010", "491020", "491030", "491040", "491050", "491060", "491070"])]); reg("dirt", g[np.isin(c, ["490000", "490010", "490020"])]); reg("pool", g[c == "496000"]); reg("track", g[c == "497000"])
-    g, P = load("hydro"); c = np.array([p["feat_code"] for p in P]); big = np.isin(c, ["2620", "2660"]); reg("water", g[big]); reg("lake", g[~big & (c != "2650")])
-    g, P = load("hydrostruct"); reg("pier", g[np.array([p["feat_code"] == "2800" for p in P])])
+    g, P = load("hydro"); c = np.array([p["feat_code"] for p in P]); big = np.isin(c, ["2620", "2660"]); reg("water", np.array([*g[big], hudson.state()["moat"]], object)); reg("lake", g[~big & (c != "2650")])
+    reg("pier", PIERS)
     E = json.load(open(RAW / "osm_street.json", encoding="utf8"))["elements"]; T = STRtree(PK); paths, sg = [], []
     for e in E:
         t = e.get("tags", {})
@@ -298,6 +302,6 @@ elif __name__ == "__main__":
             r = f.result()
             if r: n.append(r)
     near = {(i + a, j + b) for i, j in S["tid"] for a in (-1, 0, 1) for b in (-1, 0, 1)}
-    n = [r for r in n if r[0] in near and (r[0] in S["tid"] or r[4] or r[3] or clip("deck", shapely.box(r[0][0] * TS, r[0][1] * TS, (r[0][0] + 1) * TS, (r[0][1] + 1) * TS)).area > 100)]
+    n = [r for r in n if r[0] in near and (r[0] in S["tid"] or r[4] or r[3] or clip("deck", shapely.box(r[0][0] * TS, r[0][1] * TS, (r[0][0] + 1) * TS, (r[0][1] + 1) * TS)).area > 100 or shapely.intersection(hudson.state()["fixed"], shapely.box(r[0][0] * TS, r[0][1] * TS, (r[0][0] + 1) * TS, (r[0][1] + 1) * TS)).area > 60)]  # a tile may hold nothing but the end of a pier
     (WORK / "tiles.json").write_text(json.dumps([r[0] for r in n])); a = np.array([r[1:] for r in n])
     print("tiles", len(n), "ground verts/tris/trees/lamps/signals", a.sum(0), "max", a.max(0), round(time.time() - t0, 1), "s")

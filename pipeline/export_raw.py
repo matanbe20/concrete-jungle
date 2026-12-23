@@ -3,7 +3,7 @@ import json, struct, sys, numpy as np
 from build_tiles import Z as demz
 from config import *
 TS = 512; ZZ = np.load(WORK / "buildings.npz"); V, N, D, I, vo, io = (ZZ[k] for k in ("V", "N", "D", "I", "vo", "io")); A = json.loads((WORK / "buildings.json").read_text())
-import washington, duffy, terminal  # the survey has the Washington Arch as one solid block and the red steps as a box: give them an opening and a climb; Grand Central gets the shops under its terrace, as blocks that only stop people (src/facade.js does not draw them)
+import washington, duffy, terminal, hudson  # the survey has the Washington Arch as one solid block and the red steps as a box: give them an opening and a climb; Grand Central gets the shops under its terrace, as blocks that only stop people (src/facade.js does not draw them)
 def swap(b, v, i, keep=False):  # keep: add to the surveyed building instead of replacing it
     global V, N, D, I, vo, io
     n, d, i = np.zeros((len(v), 3)), np.zeros((len(v), D.shape[1])), np.asarray(i).ravel()
@@ -44,7 +44,7 @@ for i, j in tiles:
     put("props", np.column_stack([pr[:, 1], pr[:, 2] - cx, pr[:, 4], -(pr[:, 3] - cy), pr[:, 5], pr[:, 6]]).astype("<f4"))
     def inst(a): return np.column_stack([a[:, 0] - cx, a[:, 2], -(a[:, 1] - cy), *(a[:, 3:].T)]).astype("<f4") if len(a) else np.zeros((0, 4), "<f4")
     dk = DT[DS[i, j]] if (i, j) in DS else DT[:0]; put("det", np.column_stack([dk[:, 0], np.round((dk[:, 1] - cx) * 100), np.round(dk[:, 3] * 50), np.round(-(dk[:, 2] - cy) * 100), np.round(np.mod(dk[:, 4] + np.pi, 2 * np.pi) * 1000 - np.pi * 1000), np.round(dk[:, 5:8] * 200), np.round(dk[:, 8] * 32000)]).clip(-32767, 32767).astype("<i2") if len(dk) else np.zeros((0, 9), "<i2")); put("trees", inst(t["trees"])); put("lamps", inst(t["lamps"])); put("sig", inst(t["sig"]))
-    gx, gy = np.meshgrid(np.arange(65) * 8 + i * TS, (j + 1) * TS - np.arange(65) * 8); put("dem", demz(gx.ravel(), gy.ravel()).astype("<f4").reshape(-1, 1))
+    gx, gy = np.meshgrid(np.arange(65) * 8 + i * TS, (j + 1) * TS - np.arange(65) * 8); put("dem", hudson.grid(gx.ravel(), gy.ravel(), demz(gx.ravel(), gy.ravel())).astype("<f4").reshape(-1, 1))
     graph = json.loads((WORK / "tiles" / f"{i}_{j}.json").read_text()); W = WALK[f"{i}_{j}"]; graph = [{**s, "wk": W["wk"].get(str(n), [])} for n, s in enumerate(graph)] + W["sq"]
     meta = dict(i=i, j=j, c=[cx, -cy], **h, a={k: [str(a.dtype), a.shape[1] if a.ndim > 1 else 1, len(a)] for k, a in out.items()}, graph=graph)
     b = json.dumps(meta, separators=(",", ":")).encode(); b += b" " * (-len(b) % 4)

@@ -21,7 +21,10 @@ uv run --with osmium python pipeline/park_download.py   # benches, fences, hydra
 uv run python pipeline/met.py; uv run python pipeline/library.py; uv run python pipeline/washington.py   # stairs and plazas -> src/*.json
 uv run --with osmium python pipeline/quarters_osm.py data/raw/nyc.osm.pbf data/work/quarters_osm.json  # shops and street names in Chinatown and Koreatown
 uv run --with osmium --with pyproj python pipeline/wtc_osm.py && uv run python pipeline/wtc.py   # memorial pools, Oculus, plaza trees and lamps -> src/wtc.json
+uv run --with osmium --with pyproj python pipeline/hudson_osm.py   # piers, ships, aircraft, trees and lamps along the Hudson from OpenStreetMap
+uv run --with osmium --with pyproj python pipeline/water_osm.py    # shoreline and piers of the whole map, New Jersey included
 uv run python pipeline/build_tiles.py
+uv run python pipeline/hudson.py         # Little Island, ships and aircraft for src/hudson.js -> src/hudson.json
 uv run python pipeline/terminal.py       # Grand Central's terrace outline and viaduct heights
 uv run python pipeline/bridges.py  # road heights and streets below the three big bridges -> src/bridges.json
 uv run python pipeline/build_details.py  # fire escapes, cornices, awnings, park furniture
@@ -31,7 +34,6 @@ uv run python pipeline/build_quarters.py  # Chinese and Korean signs, lanterns (
 uv run python pipeline/build_walks.py
 uv run python pipeline/build_context.py
 uv run python pipeline/build_svf.py
-uv run python pipeline/build_lampmap.py
 uv run python pipeline/export_raw.py
 node pipeline/pack.mjs
 uv run python pipeline/build_mirror.py   # city map that glass buildings reflect
@@ -97,6 +99,8 @@ City data is provided by the City of New York without warranty; this project is 
 - The Brooklyn, Manhattan and George Washington Bridges follow surveyed road heights (within 0.6 m of every survey point) and published tower sizes; members, ornament and the height of the Brooklyn Bridge promenade above its roads are judged from photographs. In Brooklyn their approaches come down to the ground earlier than in reality, no trains run on the Manhattan Bridge, and the New Jersey half of the George Washington Bridge mirrors the New York half. The other bridges are simpler and carry no traffic.
 - Street lamps are placed at regular spacing along real curbs, not at surveyed positions. Cars and people are simulated.
 - Search covers the city's address points (62,991 of 63,245; the others are duplicates, have no house number, or belong to a building that is not in the model). Year built, floors and use come from tax records, which are approximate for older buildings. Social-service listings are left out of the place names on purpose.
+- Hudson shore: outlines of piers, floating docks, Little Island, ships and aircraft are from NYC Open Data and OpenStreetMap; deck heights come from the lidar terrain where it shows the deck, otherwise 2.35 m is assumed. Not surveyed: where each pile and stone stands, the kind of railing (one kind for Battery Park City, one for Hudson River Park), and 378 of the 873 lamps (a row every 23 m where none is mapped). Pier buildings have the right outline and height with a typical wall: blue steel at Chelsea Piers, white panels at the passenger terminal. Little Island's height between its known points follows the number of steps mapped on its stairs; its 115 pots stand on a regular grid, while the real island has 132.
+- The Intrepid, Growler, Concorde, Lilac, Sherman Zwicker, John J. Harvey and Frying Pan lie where OpenStreetMap maps them, modelled from photographs and simplified; aircraft on deck have mapped outlines but plain bodies and paint. The cruise ship at Pier 88, the boats in the marinas and every moving boat are invented, as are their liveries.
 
 ## Moving around
 

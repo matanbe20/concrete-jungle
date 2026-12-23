@@ -85,6 +85,16 @@ g, P = load("hydro"); fc = np.array([p["feat_code"] for p in P]); water = ras(g[
 g, P = load("hydrostruct"); pier = ras(g[np.array([p["feat_code"] == "2800" for p in P])]); njm = ras([nj]); low = nd.binary_opening(((d4 < .55) & njm) | (d4 < .05), iterations=2); lb, k = nd.label(low); sz = np.bincount(lb.ravel()); sz[0] = 0; water |= (sz > 4000)[lb]
 # the lidar terrain is hydro-flattened: water surfaces have exactly constant height, land never does
 flat = (nd.maximum_filter(d4, 5) - nd.minimum_filter(d4, 5) < .004) & (d4 < 1.4); lz, k = nd.label(flat); sz = np.bincount(lz.ravel()); sz[0] = 0; water |= nd.binary_dilation((sz > 60)[lz], iterations=2) & (d4 < 1.4)
+# New Jersey's half of the river: the lidar spans open water with stretched triangles that look like sandbars, so shoreline and piers come from OpenStreetMap (pipeline/water_osm.py); land lies left of a coastline way
+WO = json.loads((RAW / "water_osm.json").read_text()); bx = shapely.box(m["x0"], m["y1"] - H * 4, m["x0"] + W * 4, m["y1"]); sl = [shapely.LineString(o["p"]) for o in WO if o["kind"] == "shore" and shapely.LineString(o["p"]).intersects(bx)]
+cellsW = list(shapely.get_parts(shapely.polygonize([shapely.node(shapely.union_all([*(shapely.intersection(l, bx) for l in sl), bx.exterior]))]))); vote = np.zeros(len(cellsW)); tw = shapely.STRtree(cellsW)
+for l in sl:
+    q = shapely.get_coordinates(l); d = q[1:] - q[:-1]; h = np.hypot(*d.T); j = h > 2; c = (q[1:] + q[:-1])[j] / 2; nl = np.column_stack([-d[j, 1], d[j, 0]]) / h[j, None]
+    for sg in (1, -1): ii, jj = tw.query(shapely.points(c + nl * sg * .5), predicate="within"); np.add.at(vote, jj, sg)
+sea0 = ras([c for c, v in zip(cellsW, vote) if v < 0]); water |= nd.binary_erosion(sea0, iterations=4); sea = sea0 & njm;  # the city's outline ends at the state line, a little east of the line used here
+close = nd.distance_transform_edt(~sea) < 150
+jp = ras([shapely.make_valid(shapely.Polygon(o["p"])) if o["closed"] and len(o["p"]) > 3 else shapely.LineString(o["p"]).buffer(2.2) for o in WO if o["kind"] == "pier" and not o["floating"]]) & njm
+water = np.where(njm & close, sea & ~jp, water); print("New Jersey water from the map, km2", round(float((sea & ~jp).sum()) * 16e-6, 2), flush=True)
 water &= ~pier
 g, P = load("roadbed"); road = ras(g); g, P = load("parks"); sc = np.array([p["sub_code"] for p in P]); park = ras(g[np.isin(sc, ["498000", "498500", "495000"])]); roof = ras(list(cg) + list(man.values()))
 rg = np.random.default_rng(1); n1 = nd.gaussian_filter(rg.standard_normal((H, W)).astype("f4"), 1.2); n1 /= n1.std(); n2 = nd.gaussian_filter(rg.standard_normal((H // 8 + 1, W // 8 + 1)).astype("f4"), 3); n2 = np.kron(n2 / n2.std(), np.ones((8, 8), "f4"))[:H, :W]

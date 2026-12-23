@@ -137,11 +137,15 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Done, asked for on the way: the curved Nasdaq display on the round corner of 4 Times Square (`src/market.js`, `pipeline/build_market.py`): four changing scenes, moving price tape, windows, light on the street. Companies and figures are invented.
    - Known gaps there: every theatre has the same kind of front; Todd Haimes and the houses inside larger buildings (Marquis, Minskoff, Circle in the Square, Palace) have none; no queues before the show
    - Done: a personal picture on one of the tall screens, on the owner's computer only: git-ignored folder, code only in the development build, and the publishing script leaves it out and checks that it is gone. Not published unless the owner says so
+   - Done, asked for on the way: the Hudson shore from the Battery to Inwood (`pipeline/hudson_osm.py`, `pipeline/hudson.py`, `src/hudson.js`, `tests/test_hudson.mjs`): level pier decks on piles, granite quay with tide line, stone embankment north of 72nd Street, two kinds of railing, lamps, Greenway bike path; Little Island with its concrete pots; Intrepid, Growler, Concorde, four historic ships; marinas, ferries, tug, sailing boats
+   - Fixed with it: New Jersey's shoreline and piers now come from OpenStreetMap (`pipeline/water_osm.py`); the lidar terrain had drawn false sandbars in the river. Five map tiles holding only pier ends were missing (Piers 59 to 62). Street light of Brooklyn and Queens is back in the night light map, now written by `build_night.py` alone
+   - Known gaps there: one kind of railing per stretch, no playgrounds, kiosks or pier canopies, no kayaks, the 69th Street transfer bridge ruin is missing
 3. Rockefeller Center and Radio City
 4. Ordinary buildings: brownstones, tenements, prewar blocks (doorways, stoops, cornices, storefronts)
    - Asked for with a photo of an Upper West Side side street: rows of brownstones wherever they really stand (old rowhouse blocks, from the city's building class and year built). Each house its own colour (brown, cream, pink, grey-blue, dark grey); tall stoop with solid sloping side walls, carved newel posts with domed caps and a handrail; arched doorway and parlour windows with iron grilles; rounded and angled bays; heavy cornice; railed area by the basement door, potted shrubs, wall lanterns. On the pavement: street trees in planted beds with low iron fences and flowers
 5. Vessel and Hudson Yards, Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
+   - Asked for: subway entrances as real stairs down into the station: a stepped opening in the pavement where OpenStreetMap maps an entrance, green railings, globe lamps, station name and line signs
 
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
