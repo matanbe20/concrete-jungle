@@ -2,7 +2,7 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal, wtc, hudson; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite timber esplanade cycle deckedge riprap under".split())}
 _dem = None
@@ -170,6 +170,9 @@ def tile(key):
     if key in washington.TILES:
         g = safe(shapely.intersection, washington.region(), left); left = safe(shapely.difference, left, g); washington.build(m, box, drape, cells, tree, g, up)
     if key in wtc.TILES: left = safe(shapely.difference, left, wtc.region()); g = safe(shapely.intersection, wtc.rim(), left); left = safe(shapely.difference, left, g); drape(m, g, "granite", up, cells, tree)  # the memorial pools: src/wtc.js draws what is inside
+    sub = subway.region(box); left = safe(shapely.difference, left, sub) if not sub.is_empty else left  # subway stairs: src/subway.js draws what is inside
+    apr = shapely.intersection(subway.apron(box), left)
+    if not apr.is_empty: left = safe(shapely.difference, left, apr); drape(m, apr, "sidewalk", up, cells, tree)
     left = hudson.cycle(m, box, left, drape, cells, tree, up, ribbon)
     if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
@@ -210,13 +213,14 @@ def tile(key):
                 for l, lo, hi in ((l, lo, hi) for q, lo, hi in sets for l in shapely.get_parts(shapely.intersection(q, inner))):
                     if l.geom_type == "LineString" and l.length > .05:
                         m.strip(l, "deck", lambda x, y: np.maximum(zd(x, y) - lo, Z(x, y) - .2), lambda x, y: zd(x, y) + hi); m.strip(shapely.reverse(l), "deck", zd, lambda x, y: zd(x, y) + hi)
-    lamps, sig, graph = streets(b, box, m, rng)
+    lamps, sig, graph = streets(b, box, m, rng); lamps = np.array(lamps, "f8"); lamps = lamps[subway.clear(lamps)] if len(lamps) else lamps
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
     if key in washington.TILES: tr = tr[~shapely.contains_xy(shapely.union(washington.solid().buffer(2.5), washington.world(shapely.box(-13, -24, 13, 13))), tr[:, 0], tr[:, 1])]  # the canopy height map takes the arch itself for a tree
     tr = tr[~hudson.craft(tr)]; tr = np.vstack([tr, hudson.trees(tr, b)]); tw = wtc.trees(Q, b); tr = np.vstack([tr, tw[:, :5]])
     if key == met.TILE:
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
+    tr = tr[subway.clear(tr, .3)]
     def lift(a): 
         a = np.array(a, "f8").reshape(len(a), -1) if len(a) else np.zeros((0, 4)); return np.column_stack([a[:, :2], up(a[:, 0], a[:, 1]) if len(a) else np.zeros(0), a[:, 2:]])
     tr = lift(tr); on = np.flatnonzero(tw[:, 5] > 0); tr[len(tr) - len(tw) + on, 2] = tw[on, 5]
@@ -295,7 +299,7 @@ elif __name__ == "__main__":
     import pickle; t0 = time.time(); (WORK / "tiles").mkdir(exist_ok=True); keys = setup(); print("setup", round(time.time() - t0, 1), flush=True)
     M = set(keys) | {(i + a, j + b) for i, j in keys for a in (-1, 0, 1) for b in (-1, 0, 1)}
     if len(sys.argv) > 1: lo = [int(v) for v in sys.argv[1].split(",")]; M = {k for k in M if lo[0] <= k[0] <= lo[2] and lo[1] <= k[1] <= lo[3]}
-    p = WORK / "tiles_state.pkl"; pickle.dump(S, open(p, "wb"), 5); n = []
+    p = WORK / "tiles_state.pkl"; pickle.dump(S, open(p, "wb"), 5); n = []; import subprocess; subprocess.run([sys.executable, str(Path(__file__).with_name("subway.py"))], check=True)  # the openings of the subway stairs, before any pavement is cut
     with cf.ProcessPoolExecutor(10, initializer=init, initargs=(p,)) as ex:
         fs = {ex.submit(tile, k): k for k in sorted(M)}
         for f in cf.as_completed(fs):

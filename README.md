@@ -23,7 +23,9 @@ uv run --with osmium python pipeline/quarters_osm.py data/raw/nyc.osm.pbf data/w
 uv run --with osmium --with pyproj python pipeline/wtc_osm.py && uv run python pipeline/wtc.py   # memorial pools, Oculus, plaza trees and lamps -> src/wtc.json
 uv run --with osmium --with pyproj python pipeline/hudson_osm.py   # piers, ships, aircraft, trees and lamps along the Hudson from OpenStreetMap
 uv run --with osmium --with pyproj python pipeline/water_osm.py    # shoreline and piers of the whole map, New Jersey included
-uv run python pipeline/build_tiles.py
+uv run --with osmium --with pyproj python pipeline/subway_osm.py   # subway entrances: the MTA's list, and OpenStreetMap's stairs and passages
+uv run python pipeline/build_tiles.py     # also places the subway stairs (pipeline/subway.py) and cuts their openings
+uv run python pipeline/build_subway.py    # station signs (needs Windows' Arial Bold)
 uv run python pipeline/hudson.py         # Little Island, ships and aircraft for src/hudson.js -> src/hudson.json
 uv run python pipeline/terminal.py       # Grand Central's terrace outline and viaduct heights
 uv run python pipeline/bridges.py  # road heights and streets below the three big bridges -> src/bridges.json
@@ -62,6 +64,7 @@ npm run dev
 | Canopy height map, Meta and World Resources Institute | position and height of park trees | CC BY 4.0 |
 | Natural Earth 10 m land | coastline beyond the mapped area | public domain |
 | "Statue Of Liberty Bronze Model" by jerryfisher | the statue's figure | CC BY 4.0, [notice](public/licenses/statue-of-liberty.txt) |
+| [MTA Subway Entrances and Exits: 2024](https://data.ny.gov/Transportation/MTA-Subway-Entrances-and-Exits-2024/i9wp-a4ja/about_data), Metropolitan Transportation Authority | place, station and lines of the subway stairs | No licence is stated on the dataset page; used under the MTA's [data terms](https://www.mta.info/developers/terms-and-conditions) (free, own copy, no claim of accuracy). This project is not affiliated with, licensed or endorsed by the MTA |
 | Microsoft Rocketbox | pedestrians and walk cycles | MIT, [notice](public/licenses/microsoft-rocketbox.txt) |
 | Poly Haven | surface textures, product and landscape pictures in the billboards | CC0 |
 
@@ -99,6 +102,7 @@ City data is provided by the City of New York without warranty; this project is 
 - The Brooklyn, Manhattan and George Washington Bridges follow surveyed road heights (within 0.6 m of every survey point) and published tower sizes; members, ornament and the height of the Brooklyn Bridge promenade above its roads are judged from photographs. In Brooklyn their approaches come down to the ground earlier than in reality, no trains run on the Manhattan Bridge, and the New Jersey half of the George Washington Bridge mirrors the New York half. The other bridges are simpler and carry no traffic.
 - Street lamps are placed at regular spacing along real curbs, not at surveyed positions. Cars and people are simulated.
 - Search covers the city's address points (62,991 of 63,245; the others are duplicates, have no house number, or belong to a building that is not in the model). Year built, floors and use come from tax records, which are approximate for older buildings. Social-service listings are left out of the place names on purpose.
+- Subway: 602 street stairs, shifted slightly where needed to fit on the pavement. The opening lies within 5 m of the MTA's point for 597 of them (worst 6.4 m), the top step within 5 m of OpenStreetMap's entrance for 597 (`tests/test_subway_places.py`); measured from the top step, 55 are more than 5 m from the MTA's point, mostly because that point marks the lower end of the flight. Which way they lead down is mapped in OpenStreetMap for 207; for the other 395 it is inferred (along the kerb, away from the crossing). All have the same railings, two green globes and the same width unless mapped; real ones differ, and many have no globes. The stairs end at a landing: stations are not modelled. Not shown: lifts, station houses (72nd Street, Bowling Green), entrances inside buildings, stairs up to elevated stations, and 5 stairs for which no room was found. The posters over the signs are invented.
 - Hudson shore: outlines of piers, floating docks, Little Island, ships and aircraft are from NYC Open Data and OpenStreetMap; deck heights come from the lidar terrain where it shows the deck, otherwise 2.35 m is assumed. Not surveyed: where each pile and stone stands, the kind of railing (one kind for Battery Park City, one for Hudson River Park), and 378 of the 873 lamps (a row every 23 m where none is mapped). Pier buildings have the right outline and height with a typical wall: blue steel at Chelsea Piers, white panels at the passenger terminal. Little Island's height between its known points follows the number of steps mapped on its stairs; its 115 pots stand on a regular grid, while the real island has 132.
 - The Intrepid, Growler, Concorde, Lilac, Sherman Zwicker, John J. Harvey and Frying Pan lie where OpenStreetMap maps them, modelled from photographs and simplified; aircraft on deck have mapped outlines but plain bodies and paint. The cruise ship at Pier 88, the boats in the marinas and every moving boat are invented, as are their liveries.
 

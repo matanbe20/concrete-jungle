@@ -39,7 +39,7 @@ export class Controls {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); c = C[key] = { sig, x: p.x, z: p.z, m: new THREE.Mesh(g) }; return c.m;
   }
   fast(o, d, far, key) { if (key === 'bm' && far > 45) return this.hit(o, d, far, key); this.ray.set(o, d); this.ray.near = 0; this.ray.far = far; return this.ray.intersectObject(this.local(key, o), false)[0]; }
-  floor(p) { const h = this.fast(new THREE.Vector3(p.x, p.y + .6, p.z), DOWN, 2000, 'gm'), g = h ? h.point.y : null, b = this.app.crossings?.floor(p.x, p.z, p.y - EYE) ?? null, y = b !== null && (g === null || b > g) ? b : g; this.up = y !== null && y === b; return y; }
+  floor(p) { const sub = this.app.subway?.floor(p.x, p.z, p.y - EYE) ?? null; if (sub !== null) { this.up = false; return sub; } const h = this.fast(new THREE.Vector3(p.x, p.y + .6, p.z), DOWN, 2000, 'gm'), g = h ? h.point.y : null, b = this.app.crossings?.floor(p.x, p.z, p.y - EYE) ?? null, y = b !== null && (g === null || b > g) ? b : g; this.up = y !== null && y === b; return y; }
   // on a bridge walkway the railings, the tower piers and the edge hold you: slide along them
   rail(p, m) { const X = this.app.crossings; if (!X || X.floor(p.x, p.z, p.y - EYE) === null || p.y - EYE - this.tiles.height(p.x, p.z) < 2.5) return; const ok = (x, z) => X.floor(x, z, p.y - EYE) !== null || Math.abs((this.fast(new THREE.Vector3(x, p.y + .6, z), DOWN, 3, 'gm')?.point.y ?? -99) - p.y + EYE) < .7; if (ok(p.x + m.x, p.z + m.z)) return; const b = X.B.find(b => { const [s, o] = b.so(p.x, p.z); return s > b.s0 - 1 && s < b.s1 + 1 && Math.abs(o) < 20; }), a = b ? m.x * b.C - m.z * b.S : 0, c = b ? m.x * b.S + m.z * b.C : 0; if (b && ok(p.x + a * b.C, p.z - a * b.S)) { m.x = a * b.C; m.z = -a * b.S; } else if (b && ok(p.x + c * b.S, p.z + c * b.C)) { m.x = c * b.S; m.z = c * b.C; } else m.set(0, 0, 0); }
   open(x, z) { const o = new THREE.Vector3(x, 700, z); return this.hit(o, DOWN, 1000, 'gm') && !this.hit(o, DOWN, 1000, 'bm'); }
@@ -54,8 +54,8 @@ export class Controls {
     const c = this.cam, p = c.position, run = on('ShiftLeft', 'ShiftRight'), walk = this.mode === 'walk', want = new THREE.Vector3(); if (!f && !s && !u && this.vel.lengthSq() < 1e-4 && !walk) return;
     const dir = c.getWorldDirection(new THREE.Vector3()); if (walk) dir.setY(0).normalize(); const side = new THREE.Vector3(Math.cos(c.rotation.y), 0, -Math.sin(c.rotation.y)); want.addScaledVector(dir, f).addScaledVector(side, s).addScaledVector(UP, u); if (want.lengthSq() > 1) want.normalize();
     const g = this.tiles.height(p.x, p.z), v = walk ? (run ? 9 : 3.2) : clamp((p.y - g) * .7, 9, 420) * this.mul * (run ? 4 : 1); want.multiplyScalar(v); this.vel.lerp(want, 1 - Math.exp(-dt * (walk ? 12 : 5)));
-    const m = this.vel.clone().multiplyScalar(dt);
-    for (let i = 0; i < 3 && m.lengthSq() > 1e-10; i++) { // slide along walls and roofs
+    const m = this.vel.clone().multiplyScalar(dt), under = walk && this.app.subway?.hold(p, m, p.y - EYE); // on the subway stairs their own walls hold you
+    for (let i = 0; i < 3 && !under && m.lengthSq() > 1e-10; i++) { // slide along walls and roofs
       const L = m.length(), d = m.clone().divideScalar(L), pad = walk ? R : 1.5, o = walk ? new THREE.Vector3(p.x, p.y - .7, p.z) : p, h = this.fast(o, d, L + pad, 'bm'); if (!h) break;
       const n = h.face.normal.clone(); if (walk) n.setY(0); if (n.lengthSq() < 1e-6) break; n.normalize(); const into = m.dot(n); if (into >= 0) break; const room = Math.max(0, h.distance - pad) * -d.dot(n); m.addScaledVector(n, -into - Math.min(room, -into)); this.vel.addScaledVector(n, -Math.min(0, this.vel.dot(n))); if (i === 2) m.set(0, 0, 0);
     }

@@ -7,7 +7,7 @@ import { U } from './env.js'; import { skyVis } from './sky_occ.js'; import H fr
 export const INTREPID = 39921;
 export const inIntrepid = (x, z) => { const a = (x + 1277.8) * .894 + (z + 1801) * .448, b = (z + 1801) * .894 - (x + 1277.8) * .448; return Math.abs(a) < 150 && b > -38 && b < 24; }; // the surveyed ship had water tanks on its roof
 const add = (a, b) => a.map((v, i) => v + b[i]), mul = (a, s) => a.map(v => v * s), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-class Shape { // flat-shaded triangles with a colour; w: 0 paint, 1 lamp, 2 rows of cabins, 3 rough concrete
+export class Shape { // flat-shaded triangles with a colour; w: 0 paint, 1 lamp, 2 rows of cabins, 3 rough concrete
   constructor() { this.p = []; this.c = []; }
   tri(a, b, c, k) { this.p.push(...a, ...b, ...c); const q = k.length > 3 ? k : [...k, 0]; this.c.push(...q, ...q, ...q); }
   quad(a, b, c, d, k) { this.tri(a, b, c, k); this.tri(a, c, d, k); }
