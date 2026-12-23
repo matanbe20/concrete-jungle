@@ -171,7 +171,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    Guggenheim Museum: done (`src/guggenheim.js`, `pipeline/guggenheim.py`, `tests/test_guggenheim.mjs`)
    - The spiral in four bands that lean outward with dark gaps between them, glass dome, the long wall on Fifth Avenue with its lettering, small rotunda with its bronze-edged roof on the pointed slab, round bay, limestone tower; lit windows at night. One can walk under the overhang to the doors
    - Open there: sunken court along the pavement, the inside
-   Next: High Line, UN
+   High Line: done (`src/highline.js`, `pipeline/highline.py`, `pipeline/highline_osm.py`, `tests/test_highline.mjs`)
+   - All 2.3 km from Gansevoort to 34th Street: plank walkway, old tracks in the grasses, trees, benches, charcoal girders and railings over the streets, visitors, low lights at night. It runs through 450 West 14th Street and Chelsea Market and under The Standard, which now stands on its legs. Six stair towers lead up; all of it can be walked
+   - Open there: the Spur over Tenth Avenue, the sunken seats at 17th Street, the stairs through the deck at Gansevoort and 14th Street, lifts, art
+   Next: UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
 ## Still open

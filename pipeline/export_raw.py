@@ -3,7 +3,7 @@ import json, struct, sys, numpy as np
 from build_tiles import Z as demz
 from config import *
 TS = 512; ZZ = np.load(WORK / "buildings.npz"); V, N, D, I, vo, io = (ZZ[k] for k in ("V", "N", "D", "I", "vo", "io")); A = json.loads((WORK / "buildings.json").read_text())
-import washington, duffy, terminal, hudson, yards, bethesda, belvedere, guggenheim  # the survey has the Washington Arch as one solid block and the red steps as a box: give them an opening and a climb; Grand Central gets the shops under its terrace, as blocks that only stop people (src/facade.js does not draw them)
+import washington, duffy, terminal, hudson, yards, bethesda, belvedere, guggenheim, highline  # the survey has the Washington Arch as one solid block and the red steps as a box: give them an opening and a climb; Grand Central gets the shops under its terrace, as blocks that only stop people (src/facade.js does not draw them)
 def swap(b, v, i, keep=False):  # keep: add to the surveyed building instead of replacing it
     global V, N, D, I, vo, io
     n, d, i = np.zeros((len(v), 3)), np.zeros((len(v), D.shape[1])), np.asarray(i).ravel()
@@ -21,6 +21,9 @@ _r = slice(vo[30696], vo[30697]); _v = V[_r].astype("f8"); _s = _v[:, 0] * .8573
 for s0, s1, w in ((-166, -149.5, 15.4), (-149.5, -135, 18), (-135, -121.5, 15.6), (-121.5, -108, 12.8), (-108, -96.8, 11)): _m = (_s >= s0 - .3) & (_s < s1 + .3) & (abs(_c) < w + 1.2) & (_v[:, 2] > 24.2); _v[_m, 2] = 24.2
 _m = (_s > -166) & (_s < -160.4) & (abs(_c) < 16.6); _v[_m, 0] += (-160.4 - _s[_m]) * .8573; _v[_m, 1] -= (-160.4 - _s[_m]) * .5148; V[_r] = _v; print("Winter Garden: front points moved in", int(_m.sum()))
 swap(washington.ARCH, *washington.arch()); swap(duffy.BOOTH, *duffy.solid()); swap(terminal.GCT, *terminal.podium(), True); swap(yards.VESSEL, *duffy.block(yards.feet())); swap(yards.LIFT, *duffy.block(yards.feet()[:1])); _b = lambda a0, a1, b0, b1, y0, y1: ([tuple(bethesda.at(a, b)) for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))], y0, y1); swap(belvedere.CASTLE, *belvedere.solid()); swap(guggenheim.MUSEUM, *guggenheim.solid()); swap(bethesda.TERRACE, *duffy.block([_b(-2.4, 2.4, -2.4, 2.4, 17, 23)])); swap(bethesda.MALL, *duffy.block([_b(5.5, 5.9, -103.3, -80, 17, 24.4)]))
+for _b, _g, _z0, _z1 in highline.openings():  # the High Line runs through these
+    _r, _q = slice(vo[_b], vo[_b + 1]), slice(io[_b], io[_b + 1]); _v, _n, _d, _i = highline.carve(V[_r], N[_r], D[_r], I[_q], _g, _z0, _z1); print("High Line opening:", _b, A[_b]["a"], len(I[_q]) // 3, "->", len(_i) // 3, "triangles"); swap(_b, _v, _i); _r = slice(vo[_b], vo[_b + 1]); N[_r] = _n; D[_r] = _d
+for _b, _z in highline.LOW.items(): _r = slice(vo[_b], vo[_b + 1]); V[_r, 2] = np.minimum(V[_r, 2], _z)
 P = np.load(WORK / "props.npy"); (WORK / "raw").mkdir(exist_ok=True); tiles = json.loads((WORK / "tiles.json").read_text()); man = []
 DT = np.load(WORK / "details.npy").astype("f8"); _k = np.floor(DT[:, 1:3] / TS).astype(int); _o = np.lexsort((_k[:, 1], _k[:, 0])); DT = DT[_o]; _k = _k[_o]; _c = np.nonzero(np.concatenate([[True], (_k[1:] != _k[:-1]).any(1), [True]]))[0]; DS = {tuple(_k[a].tolist()): slice(a, b) for a, b in zip(_c[:-1], _c[1:])}
 WALK = json.loads((WORK / "walks.json").read_text())
