@@ -44,6 +44,8 @@ uv run python pipeline/build_ads.py      # billboard artwork (invented brands)
 uv run python pipeline/build_screens.py  # Times Square screens on the real walls
 uv run --with osmium --with pyproj python pipeline/theatres_osm.py      # Broadway theatres: names, places, outlines
 uv run python pipeline/theatres.py && uv run python pipeline/build_shows.py  # their street fronts; invented shows
+uv run python pipeline/build_market.py   # pictures for the curved market display (invented companies and figures)
+uv run python pipeline/skyline_svg.py    # the loading screen's skyline, from the real buildings
 npm run dev
 ```
 `npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, `node tests/test_panel.mjs` checks the panel, presets and tour, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
@@ -81,6 +83,7 @@ City data is provided by the City of New York without warranty; this project is 
 - Glass towers reflect the sky and a simplified map of the city (8 m squares), not every window. Cars, trees and people do not appear in them.
 - Street lamps stand on real streets, but their spacing is regular, not surveyed. Which windows are lit is random, by building use and hour.
 - Times Square: the displays of the Marriott Marquis (101 x 24 m), TSX Broadway (59.5 x 27.8 m) and 701 Seventh Avenue (about 1,670 m2, height estimated) follow published sizes, and One Times Square has its one tall north front (98 m here, 107 m published; the panels are 10 m wide, wider than the surveyed wall). The other screens hang on real walls with invented sizes. All adverts are invented.
+- The curved Nasdaq display at Broadway and 43rd Street stands on the surveyed round corner of 4 Times Square. Its height (36.6 m) is the commonly quoted 120 ft; its width (28.5 m) follows the drum and is about 3 m more than one listing gives. The name is in plain lettering, the window pattern is approximate, and the companies, prices and index are invented, not market data
 - 36 Broadway theatres stand on their real street walls with their real names in plain lettering. Marquees, signs, posters and doors follow one general pattern, not each house's own design, and the facades behind them are generic. All shows are invented.
 - 44 tall recent buildings are plain extrusions of their footprint, without setbacks.
 - Some floor counts and construction years are estimated where the records are blank.

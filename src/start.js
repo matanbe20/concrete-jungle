@@ -22,11 +22,12 @@ export class Start {
     this.Q.sort((a, b) => a[2] - b[2]); for (const q of this.Q) { if (q[2] >= 1e6 && !this.kinds.has(q[3]) && !first.has(q[3])) { first.add(q[3]); q[2] -= 5e5; } if (q[2] < 1e6) must++; } this.Q.sort((a, b) => a[2] - b[2]);
     const out = this.fresh = []; let n = 0;
     while (this.Q.length) {
-      const [o, mask, , kind] = this.Q[0], fresh = !this.kinds.has(kind), w = this.weigh(o); if (out.length && (fresh || n + w > bytes)) break; if (fresh && this.pending > 24) break; this.Q.shift(); this.fed++; if (must) must--; n += w; o.layers.mask = mask; if (o.geometry) SEEN.add(o.geometry); this.kinds.add(kind);
+      const [o, mask, , kind] = this.Q[0], fresh = !this.kinds.has(kind), w = this.weigh(o); if (out.length && (fresh || n + w > bytes)) break; if (fresh && this.pending > 24) break; this.Q.shift(); this.fed++; if (must) must--; n += w; o.layers.mask = mask; if (o.geometry) SEEN.add(o.geometry); this.kinds.add(kind); if (fresh) this.last = o.name || o.parent?.name || o.type;
       // drawn once whether or not it is in view, or meant to be seen now: only behind the loading screen
       const g = o.geometry, was = { o, culled: o.frustumCulled, up: [], count: null, inst: null }; o.frustumCulled = false; if (this.behind) { for (let p = o; p; p = p.parent) if (!p.visible) { was.up.push(p); p.visible = true; } if (o.isInstancedMesh && !o.count) { was.count = 0; o.count = 1; } if (g?.isInstancedBufferGeometry && !g.instanceCount) { was.inst = 0; g.instanceCount = 1; } } out.push(was); if (fresh) break;
     }
     return must;
   }
+  progress() { const S = new Set(this.kinds); for (const q of this.Q) S.add(q[3] ||= this.kind(q[0])); return [this.kinds.size, S.size, this.last || '']; } // surfaces prepared, surfaces in all, the newest one's name
   settle() { for (const w of this.fresh || []) { w.o.frustumCulled = w.culled; for (const p of w.up) p.visible = false; if (w.count === 0) w.o.count = 0; if (w.inst === 0) w.o.geometry.instanceCount = 0; } this.fresh = null; }
 }

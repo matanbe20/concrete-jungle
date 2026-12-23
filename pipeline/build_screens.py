@@ -72,5 +72,9 @@ for i, o in enumerate(out):  # first advert per screen: never the same as a near
     for j in near_: last.setdefault(used[j], d[j])
     used[i] = max(rng.permutation(n_ads[o[7]]).tolist(), key=lambda q: last.get(q, 1e9)); 
 for o, u, r in zip(out, used, rows): o += [used[r[3]]] + r  # all faces of one display show the same picture
+# the curved market display (src/market.js) stands on the corner of 4 Times Square: the displays beside it move up to its edge
+c, az = np.array([-24.69, 873.48]), 166.86; t = np.array([-np.sin(np.radians(az)), np.cos(np.radians(az))]); mine = [o for o, b in zip(out, owner) if b == 1085682 and abs(o[3] - az) < 1]; S = [float((np.array(o[:2]) - c) @ t) for o in mine]
+sg = np.sign(np.mean(S)); near0 = min(sg * v - o[4] / 2 for v, o in zip(S, mine)); far = max(sg * v + o[4] / 2 for v, o in zip(S, mine)); low = min(o[2] - o[5] / 2 for o in mine); k = (far - 5.6) / (far - near0); print("beside the market display:", len(mine), "scaled", round(k, 3))
+for v, o in zip(S, mine): d = sg * (far - (far - sg * v) * k) - v; o[0], o[1] = round(o[0] + float(t[0] * d), 2), round(o[1] + float(t[1] * d), 2); o[2] = round(low + (o[2] - low) * k, 2); o[4] = round(o[4] * k, 2); o[5] = round(o[5] * k, 2); o[11] = o[4]
 (OUT / "screens.json").write_text(json.dumps(out, separators=(",", ":"))); k = collections.Counter(o[7] for o in out); print("screens", len(out), "wide/tall/square/ribbon", [k[i] for i in range(5)], "largest", sorted([(o[4], o[5]) for o in out], key=lambda t: -t[0] * t[1])[:5], "total m2", round(sum(o[4] * o[5] for o in out)))
 by = collections.Counter(o_b for o_b in owner); print("no screen on:", [a["bin"] for a in (A[i] for i in near) if a["bin"] in SPECIAL and not by[a["bin"]]], "top:", by.most_common(8))

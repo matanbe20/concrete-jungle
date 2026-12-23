@@ -2,7 +2,7 @@
 import { picture as load } from './picture.js'; import * as THREE from 'three/webgpu'; import { Fn, attribute, varying, vec2, vec3, float, mix, texture, select, min, max, floor, fract, hash, smoothstep, clamp, fwidth, dFdx, dFdy, frontFacing } from 'three/tsl'; import { U, BASE } from './env.js'; import { ScreenLight } from './screenlight.js';
 const NEWS = 'TIMES SQUARE   •   CURTAIN UP AT 8:00 TONIGHT   •   SUBWAY: N Q R W S 1 2 3 7   •   CLEAR SKIES OVER THE HARBOR   •   MIDNIGHT ON MERCER ADDS SUNDAY MATINEE   •   FERRIES RUNNING ON SCHEDULE   •   ';
 function ribbon() { const c = document.createElement('canvas'); c.width = 4096; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 4096, 64); x.fillStyle = '#fff'; x.font = '700 44px "Arial Narrow", Arial'; x.textBaseline = 'middle'; x.scale(4096 / x.measureText(NEWS).width, 1); x.fillText(NEWS, 0, 34); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
-export async function screens(scene, marquees) {
+export async function screens(scene, marquees, extra = []) {
   const [L, ads] = await Promise.all([fetch(BASE + 'tiles/screens.json').then(r => r.json()), load(BASE + 'tiles/ads.webp')]); ads.colorSpace = THREE.SRGBColorSpace; ads.flipY = false; ads.anisotropy = 8;
   const P = [], N = [], Q = [], S = [], I = []; L.forEach(([e, n, y, az, w, h, d, k, ad, u0, u1, W, g], i) => { // u0..u1: this face's part of a display that runs round corners, W: its whole length, g: first face
    
@@ -23,7 +23,7 @@ export async function screens(scene, marquees) {
   const px = q.mul(vec2(w, h)).mul(28), fw = max(fwidth(px.x), fwidth(px.y)), dots = smoothstep(.62, .30, fract(px).sub(.5).length()), led = mix(1, dots.mul(1.7), smoothstep(.45, .15, fw)); // separate diodes when you stand close
   m.colorNode = mix(vec3(.035, .036, .04), vec3(.010), on); m.roughnessNode = mix(.6, .38, on); m.metalness = 0; m.emissiveNode = picture().mul(led).mul(mix(1.25, 2.1, U.night)).mul(on); // daylight displays are about as bright as sunlit white paper
   const own = import.meta.env.DEV && await personal(L); if (own) scene.add(own);
-  const x = new THREE.Mesh(g, m); x.name = 'screens'; x.castShadow = x.receiveShadow = true; x.matrixAutoUpdate = false; scene.add(x); x.light = new ScreenLight(L, ads.image, marquees); return x;
+  const x = new THREE.Mesh(g, m); x.name = 'screens'; x.castShadow = x.receiveShadow = true; x.matrixAutoUpdate = false; scene.add(x); x.light = new ScreenLight(L.concat(extra), ads.image, marquees); return x;
 }
 // Only on the developer's own computer: public/private/screen.jpg (never committed or published) hangs on the tall display of One Times Square, as it is, only scaled. Second panel from the street.
 async function personal(L) {
