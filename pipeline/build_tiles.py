@@ -2,11 +2,11 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway, rock, yards; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway, rock, yards, bethesda, belvedere; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite timber esplanade cycle deckedge riprap under".split())}
 _dem = None
-def Z(x, y): return hudson.level(x, y, wtc.level(x, y, rock.level(x, y, duffy.level(x, y, yards.level(x, y, raw_z(x, y))))))
+def Z(x, y): return hudson.level(x, y, wtc.level(x, y, rock.level(x, y, duffy.level(x, y, yards.level(x, y, bethesda.level(x, y, belvedere.level(x, y, raw_z(x, y))))))))
 def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))
@@ -140,14 +140,17 @@ def streets(b, box, m, rng):
                         z = s.interpolate(g); lamps.append((z.x + n[0] * f, z.y + n[1] * f, math.atan2(-n[1] * side, -n[0] * side)))
     return lamps, sig, graph
 
-def outcrop(m, p, zf):
+def outcrop(m, p, zf, top=None):
     """Schist outcrop: the mapped outline, domed and faulted. Outlines are real, heights are not surveyed."""
     from scipy.spatial import Delaunay
-    e = p.boundary; x0, y0, x1, y1 = p.bounds; s = 1.3 if p.area < 1500 else 2.0; X, Y = np.meshgrid(np.arange(np.floor(x0 / s) * s, x1, s), np.arange(np.floor(y0 / s) * s, y1, s)); q = np.column_stack([X.ravel(), Y.ravel()]); q += np.sin(q[:, ::-1] * [12.9, 7.7]) * s * .3
+    e = p.boundary; x0, y0, x1, y1 = p.bounds; s = 1.2 if top else 1.3 if p.area < 1500 else 2.0; X, Y = np.meshgrid(np.arange(np.floor(x0 / s) * s, x1, s), np.arange(np.floor(y0 / s) * s, y1, s)); q = np.column_stack([X.ravel(), Y.ravel()]); q += np.sin(q[:, ::-1] * [12.9, 7.7]) * s * .3
     q = q[shapely.contains_xy(p, q)]; q = q[shapely.distance(e, shapely.points(q)) > s * .35] if len(q) else q; b = np.concatenate([shapely.get_coordinates(shapely.segmentize(r, s)) for r in (p.exterior, *p.interiors)]); q = np.unique(np.round(np.concatenate([b, q]), 3), axis=0)
     if len(q) < 4: return
     t = Delaunay(q).simplices; t = t[shapely.contains_xy(p.buffer(.01), q[t].mean(1))]; a = q[t]; cr = (a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0]); t = t[np.abs(cr) > 1e-4]; t[cr[np.abs(cr) > 1e-4] < 0] = t[cr[np.abs(cr) > 1e-4] < 0][:, ::-1]
-    d = shapely.distance(e, shapely.points(q)); top = min(3.4, .9 + p.area ** .5 * .085); n = np.sin(q[:, 0] * .53 + 2 * np.sin(q[:, 1] * .31)) * np.sin(q[:, 1] * .47 + 1.3 * np.sin(q[:, 0] * .23)); ridge = np.abs(np.modf((q[:, 0] * .52 + q[:, 1] * .85) / 3.7)[0]) ; h = np.minimum(d * .75, top * (.62 + .3 * n)) * (.72 + .4 * ridge); m.add(np.column_stack([q, zf(q[:, 0], q[:, 1]) - .06 + np.where(d < .01, 0, np.maximum(h, .06))]), "rock", t)
+    cliff = top; d = shapely.distance(e, shapely.points(q)); top = top or min(3.4, .9 + p.area ** .5 * .085); n = np.sin(q[:, 0] * .53 + 2 * np.sin(q[:, 1] * .31)) * np.sin(q[:, 1] * .47 + 1.3 * np.sin(q[:, 0] * .23)); ridge = 1 - np.abs(2 * np.mod((q[:, 0] * .52 + q[:, 1] * .85 + 1.5 * np.sin(q[:, 0] * .19)) / 8.5, 1) - 1) ; h = np.minimum(d * .75, top * (.62 + .3 * n)) * (.72 + .4 * ridge)
+    if cliff: v = (q[:, 0] * .45 + q[:, 1] * .89 + 1.2 * np.sin(q[:, 0] * .31)) / 5.2; h = np.minimum(d * .6, .35 + 1.7 * np.mod(v, 1) ** .7 + .45 * np.abs(np.sin(q[:, 0] * .43 + np.floor(v) * 2.1)))
+    m.add(np.column_stack([q, zf(q[:, 0], q[:, 1]) - .06 + np.where(d < .01, 0, np.maximum(h, .06))]), "rock", t)
+    for r in (p.exterior, *p.interiors): m.strip(shapely.segmentize(shapely.LineString(r.coords), s), "rock", lambda x, y: zf(x, y) - 2.2, lambda x, y: zf(x, y) - .06)  # sides, so that no gap opens on a steep shore
 
 def open_sea(b, land):  # the city's water map stops at the state line: wide areas the survey puts at sea level are water too
     if land.is_empty: return land
@@ -174,13 +177,17 @@ def tile(key):
     apr = shapely.intersection(subway.apron(box), left)
     if not apr.is_empty: left = safe(shapely.difference, left, apr); drape(m, apr, "sidewalk", up, cells, tree)
     left = hudson.cycle(m, box, left, drape, cells, tree, up, ribbon)
+    if key == bethesda.TILE: left = safe(shapely.difference, left, bethesda.region())  # Bethesda Terrace: src/bethesda.js draws what is inside
+    if key == belvedere.TILE: left = safe(shapely.difference, left, belvedere.footprint()); belvedere.build(m)  # the castle's deck and stairs
     if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
     if key == rock.TILE: left = safe(shapely.difference, left, rock.region()); g = safe(shapely.intersection, rock.paved(), left); left = safe(shapely.difference, left, g); drape(m, g, "plaza", up, cells, tree); rock.build(m, up)  # the skating rink's pit
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
-        g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
+        g = clip(k, box)
+        if k == "rock" and key == belvedere.TILE: v = belvedere.vista(); g = safe(shapely.union, g, shapely.difference(shapely.intersection(v.buffer(6), lakes.buffer(5)), lakes))  # Vista Rock runs down into Turtle Pond
+        g = safe(shapely.intersection, g, left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     left = hudson.ground(m, box, left, drape, cells, tree, up, ribbon, clip); pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw); hudson.undersides(m, box)
     drape(m, road, "road", Z, cells, tree)
-    for q in polys(parts[0][1]): outcrop(m, q, up)
+    for q in polys(parts[0][1]): cast = key == belvedere.TILE and q.distance(belvedere.deck()) < 1; outcrop(m, q, belvedere.rockground(up) if cast else up, 1.5 if cast else None)
     for k, g in parts[1:] + [("pier", pr), ("sidewalk", sw), *wtc.paving(left)]: drape(m, g, k, up, cells, tree)
     inner = box.buffer(-.01)
     for p in polys(road):
@@ -222,6 +229,7 @@ def tile(key):
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
     tr = tr[subway.clear(tr, .3)]
+    if key == bethesda.TILE: q = bethesda.region().buffer(1.2); tr = tr[~shapely.contains_xy(q, tr[:, 0], tr[:, 1])]; lamps = lamps[~shapely.contains_xy(q, lamps[:, 0], lamps[:, 1])]
     if key == rock.TILE: q = rock.solid(); tr = tr[~shapely.contains_xy(q, tr[:, 0], tr[:, 1])]; tr = np.vstack([tr, rock.trees()]); lamps = lamps[~shapely.contains_xy(q, lamps[:, 0], lamps[:, 1])]
     def lift(a): 
         a = np.array(a, "f8").reshape(len(a), -1) if len(a) else np.zeros((0, 4)); return np.column_stack([a[:, :2], up(a[:, 0], a[:, 1]) if len(a) else np.zeros(0), a[:, 2:]])

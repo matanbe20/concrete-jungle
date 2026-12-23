@@ -24,7 +24,7 @@ def buildings(then=None):
     for off in (1.5, 4.5): 
         for f in (.35, .65): p = o + t * (W * f)[:, None] + n * off; street[np.unique(ST.query(shapely.points(p), predicate="within")[0])] = True
     vis = wt - np.maximum(bl, g); ok = street & (vis > 3) & (zmin < g + 6) & (T[b, 9] == T[b, 9]); b, o, n, t, W, wt, bl, g, fl, st, yr, seed, ret, use, H = (x[ok] for x in (b, o, n, t, W, wt, bl, g, fl, st, yr, seed, ret, use, H)); m = len(b); ry = np.arctan2(n[:, 0], -n[:, 1]); print("street walls", m, "on", len(np.unique(b)), "buildings")
-    h1 = np.where((ret > .5) & (st != 0), np.clip(H / fl * 1.22, 3.6, 6.5), H / fl); row = (st == 0) & (ret < .5) & (H > 7.5); lev = np.maximum(np.round((H - 2.35) / 3.45), 1); fl = np.where(row, lev + 1, fl); h1 = np.where(row, 2.35, h1); fh = np.where(fl > 1.5, (H - h1) / np.maximum(fl - 1, 1), H); bw0 = BAY[st] * (.9 + .22 * thash(np.float32(seed) * np.float32(57.1))); k = np.maximum(np.floor(W / bw0 + .35), 1); bw = W / k; masonry = np.isin(st, [0, 1, 2, 6, 8]); r = np.random.default_rng(3).random((m, 8)); modelled = np.isin(b, [1269, 25951])
+    h1 = np.where((ret > .5) & (st != 0), np.clip(H / fl * 1.22, 3.6, 6.5), H / fl); row = (st == 0) & (ret < .5) & (H > 7.5); lev = np.maximum(np.round((H - 2.35) / 3.45), 1); fl = np.where(row, lev + 1, fl); h1 = np.where(row, 2.35, h1); fh = np.where(fl > 1.5, (H - h1) / np.maximum(fl - 1, 1), H); bw0 = BAY[st] * (.9 + .22 * thash(np.float32(seed) * np.float32(57.1))); k = np.maximum(np.floor(W / bw0 + .35), 1); bw = W / k; masonry = np.isin(st, [0, 1, 2, 6, 8]); r = np.random.default_rng(3).random((m, 8)); modelled = np.isin(b, [1269, 25951, 27198, 44073, 44620])
     # wall outlines can be stepped: an item is kept only where the wall's own triangles cover its spot
     gid = np.full(len(D), -1); gid[np.nonzero(w)[0]] = inv; new = np.full(len(ok), -1); new[ok] = np.arange(ok.sum()); tri = (Ix.astype("i8") + np.repeat(vo[:-1], np.diff(io))).reshape(-1, 3); tg = gid[tri]; tri = tri[(tg[:, 0] >= 0) & (tg == tg[:, :1]).all(1)]; k3 = new[gid[tri[:, 0]]]; tri, k3 = tri[k3 >= 0], k3[k3 >= 0]
     ring = np.stack([D[tri, 0] + k3[:, None] * 400.0, V[tri, 2].astype("f8")], -1); FACE = STRtree(shapely.polygons(np.concatenate([ring, ring[:, :1]], 1)))
@@ -87,7 +87,7 @@ def buildings(then=None):
     TQ = S["trees"]; N_ = STRtree(shapely.points(e)); q, dist = N_.query_nearest(shapely.points(TQ[:, :2]), max_distance=9, return_distance=True, all_matches=False); f = r[i[q[1]], 3] < .62; tq, hq = q[0][f], i[q[1][f]]; c = TQ[tq, :2]; put("bed", c[:, 0], c[:, 1], dem(c[:, 0], c[:, 1]) + .13, ry[hq] + np.pi, 1, 1, 1); print("tree beds", len(tq))
     if then: then(locals())
 
-import washington, wtc, hudson; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand
+import washington, wtc, hudson, bethesda, belvedere; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand
 def parks():
     P = json.loads((RAW / "park_osm.json").read_text()); by = {}
     for k, t, g in P: by.setdefault(k, []).append((t, g))
@@ -101,7 +101,7 @@ def parks():
     near = PT.nearest(shapely.points(p)); c = shapely.get_coordinates(shapely.line_interpolate_point(shapely.boundary(PG[near]), shapely.line_locate_point(shapely.boundary(PG[near]), shapely.points(p)))); ins = shapely.contains_xy(PG[near], p); d = (c - p) * np.where(ins, -1, 1)[:, None]; far = np.hypot(*(c - p).T) > 9
     # a bench off the path faces it; one on the path faces across it, away from the nearer edge
     ry = np.where(~np.isnan(dr), np.radians(180 - dr), np.where(far, (p[:, 0] * 7.3) % 6.28, np.arctan2(d[:, 0], -d[:, 1]))); put("bench", p[:, 0], p[:, 1], z(p), ry)
-    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & ~hudson.inregion(p) & free(p) & ~shapely.contains_xy(wtc.SITE, p[:, 0], p[:, 1])]; put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
+    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & ~hudson.inregion(p) & free(p) & ~shapely.contains_xy(wtc.SITE, p[:, 0], p[:, 1])]; p = np.vstack([p, bethesda.lamps(), belvedere.lamps()]); put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
     for k, o in (("amenity=waste_basket", "basket"), ("leisure=picnic_table", "table"), ("emergency=fire_hydrant", "hydrant"), ("barrier=bollard", "bollard"), ("natural=shrub", "shrub"), ("man_made=flagpole", "flag")): p = xy([g for _, g in by[k]]); p = p[free(p)]; put(o, p[:, 0], p[:, 1], z(p), rng.random(len(p)) * 6.28, 1, 1, 1)
     for k, o, hh in (("barrier=fence", "fence", 1.15), ("barrier=hedge", "hedge", 1.0), ("barrier=wall", "wall", 1.0), ("barrier=retaining_wall", "wall", .8)):
         L = 0

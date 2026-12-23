@@ -7,14 +7,14 @@ import { screenLight } from './screenlight.js';
 // rings where drops land in puddles
 const ripple = (p, d) => { const one = (s, o) => { const q = p.mul(s).add(o), i = floor(q), h = fract(sin(dot(i, vec2(127.1, 311.7))).mul(43758.5)), f = fract(q).sub(.5).sub(vec2(h, fract(h.mul(57.3))).sub(.5).mul(.4)), a = fract(U.time.mul(1.6).add(h.mul(9))), r = f.length(), x = r.sub(a.mul(.34)); return f.div(max(r, .02)).mul(sin(x.mul(70))).mul(exp(abs(x).mul(-26))).mul(a.oneMinus()); }; const g = one(2.6, 0).add(one(4.1, 7.3)).mul(.10).mul(U.rain).mul(smoothstep(26, 8, d)); return vec3(g.x, 0, g.y); };
 export function groundMaterial(tex) {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), spec = property('float', 'gS');
   const cls = varying(attribute('p4', 'vec4').w.mul(32767), 'gc'), col = property('vec3', 'gCol'), rough = property('float', 'gR'), nor = property('vec3', 'gN');
   const T = (map, uv, l) => texture(tex[map], uv).depth(int(l));
   const surf = Fn(() => {
     const P = positionWorld, c = cls.round(), n0 = normalize(cross(dFdx(P), dFdy(P))).toVar(); n0.assign(select(dot(n0, cameraPosition.sub(P)).lessThan(0), n0.negate(), n0));
     const n1 = mx_noise_float(P.xz.mul(.09)), n2 = mx_noise_float(P.xz.mul(.9)), n3 = mx_noise_float(P.xz.mul(.021)), bx = vec3(0).toVar(), k = float(0).toVar();
     const lay = (l, s) => { const uv = P.xz.div(s); bx.assign(T('groundnor', uv, l).xyz.mul(2).sub(1)); return T('grounddiff', uv, l).rgb.mul(2); };
-    rough.assign(.9); col.assign(vec3(.3)); k.assign(.6);
+    rough.assign(.9); col.assign(vec3(.3)); k.assign(.6); spec.assign(1);
     If(c.lessThan(.5), () => { // asphalt with patches and tar seams
       const t = lay(0, 3.1), patch = step(.62, mx_noise_float(floor(P.xz.div(vec2(4.3, 7.1))).mul(3.7)).add(.35)); col.assign(vec3(.082, .082, .085).mul(t).mul(n1.mul(.22).add(1)).mul(mix(1, .74, patch)).mul(n3.mul(.2).add(1))); rough.assign(.86);
     }).ElseIf(c.lessThan(1.5), () => { // 5 ft concrete flags
@@ -31,7 +31,7 @@ export function groundMaterial(tex) {
       .ElseIf(c.lessThan(10.5), () => { col.assign(vec3(.24, .21, .17).mul(lay(4, 3))); })
       .ElseIf(c.lessThan(11.5), () => { col.assign(vec3(.05, .28, .36)); rough.assign(.08); k.assign(0); })
       .ElseIf(c.lessThan(12.5), () => { col.assign(vec3(.34, .10, .07)); })
-      .ElseIf(c.lessThan(13.5), () => { col.assign(vec3(.018, .032, .026)); rough.assign(.07); k.assign(0); const w = vec2(mx_noise_float(P.xz.mul(1.3).add(U.time.mul(.6))), mx_noise_float(P.xz.mul(1.7).sub(U.time.mul(.5)))); bx.assign(vec3(w.mul(.05), 1)); k.assign(1); })
+      .ElseIf(c.lessThan(13.5), () => { const el = cameraPosition.sub(P).normalize().y; col.assign(mix(vec3(.018, .032, .026), vec3(.030, .050, .024), smoothstep(.45, .04, el).mul(n2.mul(.35).add(.75)))); spec.assign(mix(.11, .80, smoothstep(.06, .5, el))); rough.assign(.10); k.assign(0); const w = vec2(mx_noise_float(P.xz.mul(1.3).add(U.time.mul(.6))), mx_noise_float(P.xz.mul(1.7).sub(U.time.mul(.5)))); bx.assign(vec3(w.mul(.05), 1)); k.assign(1); })
       .ElseIf(c.greaterThan(24.5), () => { col.assign(vec3(.012, .012, .011)); rough.assign(1); k.assign(0); }) // below the piers
       .ElseIf(c.greaterThan(23.5), () => { // embankment of loose stone: every facet its own grey, green and wet near the water
         const h = fract(sin(dot(floor(n0.mul(7)), vec3(127.1, 311.7, 74.7))).mul(43758.5)), wet = smoothstep(1.35, .4, P.y.add(n2.mul(.4))), st = mx_worley_noise_float(P.mul(1.15).add(n0.mul(.4))), gap = smoothstep(.78, .36, st).mul(.82).add(.18); col.assign(mix(vec3(.105, .098, .088), vec3(.235, .222, .20), h).mul(gap).mul(lay(4, 1.7)).mul(n2.mul(.3).add(1))); col.assign(mix(col, vec3(.030, .036, .018), wet.mul(.85))); rough.assign(mix(.9, .45, wet)); k.assign(1); })
@@ -45,7 +45,7 @@ export function groundMaterial(tex) {
       .ElseIf(c.greaterThan(18.5), () => { // granite of the World Trade Center site: long narrow stones, laid along the streets there
         const q = vec2(P.x.mul(.874).add(P.z.mul(.486)), P.z.mul(.874).sub(P.x.mul(.486))), v = q.y.div(.46), row = floor(v), h0 = fract(sin(row.mul(12.9898)).mul(43758.5)), a = q.x.div(1.52).add(h0), id = vec2(floor(a), row), h = fract(sin(dot(id, vec2(127.1, 311.7))).mul(43758.5)), w = fwidth(vec2(a, v)).max(1e-4), nr = smoothstep(.6, .15, max(w.x, w.y)), g = abs(fract(vec2(a, v)).sub(.5)), j = max(smoothstep(vec2(.5).sub(w).sub(vec2(.004, .012)), vec2(.5).sub(vec2(.001, .004)), g).x, smoothstep(vec2(.5).sub(w).sub(vec2(.004, .012)), vec2(.5).sub(vec2(.001, .004)), g).y);
         col.assign(vec3(.235, .235, .23).mul(lay(4, 2.2)).mul(mix(1, h.mul(.34).add(.83), nr)).mul(n1.mul(.10).add(1)).mul(j.mul(nr).mul(.5).oneMinus())); rough.assign(.72); k.assign(.35); })
-      .ElseIf(c.greaterThan(17.5), () => { const t = lay(4, 2.7), w = P.x.mul(.52).sub(P.z.mul(.85)), band = mx_noise_float(vec3(w.mul(2.6), P.y.mul(5), w.mul(.3).add(P.x.mul(.2)))); col.assign(mix(vec3(.135, .125, .115), vec3(.30, .285, .26), band.mul(.5).add(.5).add(n2.mul(.25)).clamp(0, 1)).mul(t).mul(n1.mul(.2).add(1))); col.assign(mix(col, vec3(.10, .12, .045), smoothstep(.25, .6, n1.add(n2.mul(.3))).mul(.55))); rough.assign(.82); k.assign(1); })
+      .ElseIf(c.greaterThan(17.5), () => { const t = lay(4, 2.7), w = P.x.mul(.52).sub(P.z.mul(.85)), band = mx_noise_float(vec3(w.mul(.9), P.y.mul(1.4), w.mul(.2).add(P.x.mul(.15)))); col.assign(mix(vec3(.060, .057, .053), vec3(.150, .143, .131), band.mul(.5).add(.5).add(n2.mul(.25)).clamp(0, 1)).mul(t).mul(n1.mul(.2).add(1))); const wp = n2.mul(.05).add(mx_noise_float(P.mul(.22)).mul(.12)), j1 = w.mul(.40).add(P.y.mul(.10)).add(wp), j2 = P.x.mul(.17).add(P.z.mul(.10)).sub(P.y.mul(.04)).add(wp.mul(.7)), jl = (v, r) => { const id = floor(v), f = fract(v), hh = fract(sin(id.mul(78.23).add(r)).mul(43758.5)), wd = fwidth(v).max(1e-4); return smoothstep(float(.045).mul(hh.add(.35)).add(wd), 0, min(f, f.oneMinus())).mul(hh.mul(.7).add(.3)).mul(smoothstep(.6, .15, wd)); }, ck = max(jl(j1, 0), jl(j2, 3.7).mul(.8)).mul(.50).oneMinus().mul(jl(j1.mul(4.3), 9.1).mul(.22).oneMinus()), slabT = fract(sin(dot(vec2(floor(j1), floor(j2)), vec2(127.1, 311.7))).mul(43758.5)).mul(.30).add(.84); col.mulAssign(ck.mul(slabT)); col.assign(mix(col, vec3(.10, .12, .045), smoothstep(.25, .6, n1.add(n2.mul(.3))).mul(.55))); rough.assign(.82); k.assign(1); })
       .ElseIf(c.greaterThan(16.5), () => { col.assign(vec3(.46, .38, .27).mul(lay(4, 2)).mul(n2.mul(.12).add(1))); rough.assign(1); })
       .ElseIf(c.greaterThan(15.5), () => { const t = lay(6, 1.3); col.assign(vec3(.075, .05, .034).mul(t).mul(n2.mul(.3).add(1))); rough.assign(1); k.assign(1); })
       .ElseIf(c.greaterThan(14.5), () => { col.assign(vec3(.30, .20, .125).mul(lay(4, 2.6)).mul(n1.mul(.15).add(1))); rough.assign(.95); })
@@ -57,7 +57,7 @@ export function groundMaterial(tex) {
     const d = cameraPosition.sub(P).length(); nor.assign(normalize(n0.add(vec3(bx.x, 0, bx.y.negate()).mul(k).mul(smoothstep(140, 20, d)).mul(pud.oneMinus())).add(ripple(P.xz, d).mul(pud))));
     return vec4(col, 1);
   });
-  m.colorNode = surf(); m.roughnessNode = rough; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.95).add(vec3(1, .8, .65).mul(.010))).add(col.mul(screenLight(vec3(0, 1, 0)))); return m;
+  m.colorNode = surf(); m.roughnessNode = rough; m.specularIntensityNode = spec; m.metalness = 0; m.normalNode = normalize(cameraViewMatrix.mul(vec4(nor, 0)).xyz); m.aoNode = skyVis(float(0), 1); m.emissiveNode = col.mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.95).add(vec3(1, .8, .65).mul(.010))).add(col.mul(screenLight(vec3(0, 1, 0)))); return m;
 }
 // harbour and rivers: sum of moving noise gradients, physically plausible Fresnel from the standard material
 export function waterMesh(coast, skyline) {

@@ -161,7 +161,11 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Manhattan Bridge repainted: it was pale grey-blue, photos show a deep slate blue with pale trusses and cables
    - Also fixed: glass faces that were drawn black because they were wound inside out (3,910 m2 across the city, now 56), and steep glass fronts drawn as blank roof
    - Open there: observation deck of 30 Hudson Yards, tracks in the western yard, climbing the Vessel
-   Next: Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
+   Central Park: done (`src/bethesda.js`, `src/belvedere.js`, `pipeline/bethesda.py`, `pipeline/belvedere.py`, `pipeline/lake_osm.py`, `tests/test_lake.mjs`)
+   - Bethesda Terrace with both staircases, the arcade and its tiled ceiling, the fountain with the angel; Bow Bridge with its published 87 ft iron span; Belvedere Castle part by part on Vista Rock. All of it can be walked
+   - Rock outcrops everywhere: darker, jointed, closed at the sides. Lakes and ponds no longer glare white at low angles. The lamps in the parks now light the ground at night
+   - Open there: the other bridges of the Lake (Oak, Balcony), Cherry Hill Fountain, Loeb Boathouse, rowing boats, the inside of the castle
+   Next: Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
 ## Still open
