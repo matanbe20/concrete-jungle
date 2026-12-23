@@ -60,7 +60,7 @@ def buildings(then=None):
     i = np.nonzero(big & (st == 0) & (use < 1.5) & (ret < .5) & (fl >= 3) & (fl <= 6) & (W > 4) & (W < 9.5) & (bl < g + 2) & (yr < 1925))[0]; e = P(i, np.where(r[i, 5] < .85, .5, k[i] - .5) * bw[i]); put("stoop", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], np.clip(bw[i] / 2.15, .8, 1.15), 1, 1, seed[i])
     if then: then(locals())
 
-import washington; FOUNTAIN = washington.disc(washington.R + 1)  # modelled by hand
+import washington, wtc; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand
 def parks():
     P = json.loads((RAW / "park_osm.json").read_text()); by = {}
     for k, t, g in P: by.setdefault(k, []).append((t, g))
@@ -74,7 +74,7 @@ def parks():
     near = PT.nearest(shapely.points(p)); c = shapely.get_coordinates(shapely.line_interpolate_point(shapely.boundary(PG[near]), shapely.line_locate_point(shapely.boundary(PG[near]), shapely.points(p)))); ins = shapely.contains_xy(PG[near], p); d = (c - p) * np.where(ins, -1, 1)[:, None]; far = np.hypot(*(c - p).T) > 9
     # a bench off the path faces it; one on the path faces across it, away from the nearer edge
     ry = np.where(~np.isnan(dr), np.radians(180 - dr), np.where(far, (p[:, 0] * 7.3) % 6.28, np.arctan2(d[:, 0], -d[:, 1]))); put("bench", p[:, 0], p[:, 1], z(p), ry)
-    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & free(p)]; put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
+    p = xy([g for _, g in by["highway=street_lamp"]]); inp = np.zeros(len(p), bool); inp[np.unique(grass.query(shapely.points(p), predicate="within")[0])] = True; p = p[inp & free(p) & ~shapely.contains_xy(wtc.SITE, p[:, 0], p[:, 1])]; put("plamp", p[:, 0], p[:, 1], z(p), 0); print("park lamps", len(p))
     for k, o in (("amenity=waste_basket", "basket"), ("leisure=picnic_table", "table"), ("emergency=fire_hydrant", "hydrant"), ("barrier=bollard", "bollard"), ("natural=shrub", "shrub"), ("man_made=flagpole", "flag")): p = xy([g for _, g in by[k]]); p = p[free(p)]; put(o, p[:, 0], p[:, 1], z(p), rng.random(len(p)) * 6.28, 1, 1, 1)
     for k, o, hh in (("barrier=fence", "fence", 1.15), ("barrier=hedge", "hedge", 1.0), ("barrier=wall", "wall", 1.0), ("barrier=retaining_wall", "wall", .8)):
         L = 0

@@ -2,11 +2,11 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc; from config import *
 TS, CELL = 512, 8
-CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock".split())}
+CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite".split())}
 _dem = None
-def Z(x, y): return duffy.level(x, y, raw_z(x, y))
+def Z(x, y): return wtc.level(x, y, duffy.level(x, y, raw_z(x, y)))
 def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))
@@ -169,13 +169,14 @@ def tile(key):
         g = safe(shapely.intersection, library.region(), left); left = safe(shapely.difference, left, g); library.build(m, box, drape, cells, tree, g); P1 = library.region(); up1 = up; up = lambda x, y: np.where(shapely.contains_xy(P1, x, y), np.where(library.frame(x, y)[1] < library.EDGE, library.TER, library.walk(x, y)), up1(x, y))
     if key in washington.TILES:
         g = safe(shapely.intersection, washington.region(), left); left = safe(shapely.difference, left, g); washington.build(m, box, drape, cells, tree, g, up)
+    if key in wtc.TILES: left = safe(shapely.difference, left, wtc.region()); g = safe(shapely.intersection, wtc.rim(), left); left = safe(shapely.difference, left, g); drape(m, g, "granite", up, cells, tree)  # the memorial pools: src/wtc.js draws what is inside
     if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw)
     drape(m, road, "road", Z, cells, tree)
     for q in polys(parts[0][1]): outcrop(m, q, up)
-    for k, g in parts[1:] + [("pier", pr), ("sidewalk", sw), ("plaza", left)]: drape(m, g, k, up, cells, tree)
+    for k, g in parts[1:] + [("pier", pr), ("sidewalk", sw), *wtc.paving(left)]: drape(m, g, k, up, cells, tree)
     inner = box.buffer(-.01)
     for p in polys(road):
         for r in (p.exterior, *p.interiors):
@@ -211,12 +212,14 @@ def tile(key):
     lamps, sig, graph = streets(b, box, m, rng)
     V, C, I = m.out(); Q = S["trees"]; k = (Q[:, 0] >= b[0]) & (Q[:, 0] < b[2]) & (Q[:, 1] >= b[1]) & (Q[:, 1] < b[3]); tr = Q[k]
     if key in washington.TILES: tr = tr[~shapely.contains_xy(shapely.union(washington.solid().buffer(2.5), washington.world(shapely.box(-13, -24, 13, 13))), tr[:, 0], tr[:, 1])]  # the canopy height map takes the arch itself for a tree
+    tw = wtc.trees(Q, b); tr = np.vstack([tr, tw[:, :5]])
     if key == met.TILE:
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
     def lift(a): 
         a = np.array(a, "f8").reshape(len(a), -1) if len(a) else np.zeros((0, 4)); return np.column_stack([a[:, :2], up(a[:, 0], a[:, 1]) if len(a) else np.zeros(0), a[:, 2:]])
-    np.savez(WORK / "tiles" / f"{i}_{j}.npz", gV=V, gC=C, gI=I, trees=lift(tr), lamps=lift(lamps), sig=lift(sig), b=B)
+    tr = lift(tr); on = np.flatnonzero(tw[:, 5] > 0); tr[len(tr) - len(tw) + on, 2] = tw[on, 5]
+    np.savez(WORK / "tiles" / f"{i}_{j}.npz", gV=V, gC=C, gI=I, trees=tr, lamps=lift(lamps), sig=lift(sig), b=B)
     (WORK / "tiles" / f"{i}_{j}.json").write_text(json.dumps(graph, separators=(",", ":")))
     return key, len(V), len(I), len(tr), len(lamps), len(sig)
 

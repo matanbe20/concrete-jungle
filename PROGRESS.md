@@ -125,7 +125,9 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - WebGL2 fallback run for the first time (`?webgl`, Fifth Avenue view): starts and draws without errors; other views, night and speed still to be checked
 2. Downtown: One World Trade Center and its antenna, memorial pools, Oculus, accuracy of the Lower Manhattan towers (Woolworth crown included)
    - Done: One World Trade Center (`src/onewtc.js`, `tests/test_onewtc.mjs`): eight tapering faces, louvred base with its glass fins, four entrances, parapet, communications rings, cage mast and beacon. Walkers no longer pass through its walls: the survey stored it inside out, as it did two other towers, and `export_raw.py` turns all three round
-   - Next: memorial pools, plaza trees (1,179 are mapped, 25 were in the model), Oculus, marble cube of the arts centre
+   - Done: the rest of the World Trade Center site (`src/wtc.js`, `pipeline/wtc.py`, `pipeline/wtc_osm.py`, `tests/test_wtc.mjs`): both memorial pools cut into the plaza with falling water, void and bronze parapets that glow at night; granite paving, mapped trees, light posts; the Oculus with its 114 ribs and skylight; the marble cube of the Perelman arts centre; the museum pavilion's steel and glass
+   - Known gaps there: no interiors, 2 World Trade Center is the low base of its plan, the station's street furniture and flags are generic
+   - Next: finishes and shapes of the other Lower Manhattan towers (70 Pine, 30 Park Place, 20 Exchange Place, 60 Wall, Brookfield Place, 125 Greenwich, 130 William and others), Woolworth crown
    - Then, asked for on the way: Times Square screens as real light sources (glow by day, light on pavement, people and facades at night); more kinds of people in the crowd, with one figure replaced
    - Also asked for: the Broadway theatres (marquees, lit signs, posters, crowds before the show), with invented shows and posters; theatre names in plain lettering only
    - Also asked for: a personal picture on one of the tall screens. It stays in a git-ignored folder and is not published unless the owner says so
