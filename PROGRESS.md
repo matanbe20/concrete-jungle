@@ -165,7 +165,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Bethesda Terrace with both staircases, the arcade and its tiled ceiling, the fountain with the angel; Bow Bridge with its published 87 ft iron span; Belvedere Castle part by part on Vista Rock. All of it can be walked
    - Rock outcrops everywhere: darker, jointed, closed at the sides. Lakes and ponds no longer glare white at low angles. The lamps in the parks now light the ground at night
    - Open there: the other bridges of the Lake (Oak, Balcony), Cherry Hill Fountain, Loeb Boathouse, rowing boats, the inside of the castle
-   Next: Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
+   Williamsburg and Queensboro Bridges: done (`src/eastbridges.js`, shared parts in `src/bridgekit.js`, `pipeline/bridges.py`, `tests/test_bridges.mjs`)
+   - Williamsburg: braced steel towers with the outer roads running through their legs, trusses 40 ft deep, four cables with suspenders over the river only, granite anchorages, both red footpaths above the roads. Queensboro: five cantilever spans with their real lengths, double deck, arched frames over the upper road, dark towers with finials, granite piers, kiosks. Cars on every road, people on the footpaths, all of it can be walked
+   - Open there: subway trains, the Guastavino vaults (Bridgemarket), the ramps at Second Avenue, the tram towers beside the Queensboro Bridge
+   Next: Guggenheim, High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
 ## Still open

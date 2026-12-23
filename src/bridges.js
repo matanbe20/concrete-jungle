@@ -1,11 +1,9 @@
-// The other suspension and cantilever bridges (the Brooklyn, Manhattan and George Washington Bridges are in crossings.js). Tower positions, plan sizes and heights are from OpenStreetMap; decks are the city's surveyed roadbeds.
+// The other suspension and cantilever bridges (the Brooklyn, Manhattan, Williamsburg, Queensboro and George Washington Bridges are in crossings.js and eastbridges.js). Tower positions, plan sizes and heights are from OpenStreetMap; decks are the city's surveyed roadbeds.
 import * as THREE from 'three/webgpu'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { positionWorld, vec3, float, mix, fract, step, smoothstep, fwidth, max } from 'three/tsl'; import { U } from './env.js';
 // t: towers [x, north], h: tower top, w: cable plane spacing, deck: roadway height at towers / mid-span, side: side span lengths
 export const BR = [
-  { n: 'Williamsburg', t: [[916.2, -3779.7], [1369.3, -3961.3]], h: 94, off: [-17, 17], deck: [39.6, 43.7], side: [180, 180], kind: 'steel', col: 0x7d8286, w: 36.8, d: 12.2, back: 1 },
   { n: 'Triborough', t: [[4870.9, 3653.1], [5082.3, 3289.5]], h: 96, off: [-15, 15], deck: [43, 47.4], side: [215, 215], kind: 'steel', col: 0x8a9094, w: 32.3, d: 5 },
 ];
-const QB = { t: [[2239.7, 1160.5], [2553.3, 981.8], [2719.2, 886.7], [2980.7, 738.3]], h: 110, w: 28, d: 47 };
 export class Bridges {
   constructor(scene) {
     this.lights = []; // necklace lights along the outer cables
@@ -32,9 +30,6 @@ export class Bridges {
           if (!b.lattice) for (let y = b.deck[0] + 11; y < b.h - 18; y += 16) for (const q of [-1, 1]) put(col, beam(at(T, -o * q, y), at(T, o * q, y + 15), 1)); else { const R = o - lw / 2; let p = null; for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI, n = at(T, Math.cos(a) * R, b.h - 24 - R * .55 + Math.sin(a) * R * .55); if (p) put(col, beam(p, n, 1.6, 9)); p = n; } } }
       }
     }
-    { const c = 0x9a8f7c, P = QB.t.map(p => V(p[0], 0, -p[1])), X = P[3].clone().sub(P[0]).normalize(), Y = V(-X.z, 0, X.x), S = P.map(p => p.clone().sub(P[0]).dot(X)), at = (s, o, y) => P[0].clone().addScaledVector(X, s).addScaledVector(Y, o).setY(y), end = [S[0] - 143, S[3] + 140];
-      const topY = s => { let d = 1e9; for (const q of S) d = Math.min(d, Math.abs(s - q)); const lim = s < S[0] || s > S[3] ? 141 : s > S[1] && s < S[2] ? 95 : 180; return QB.d + 14 + (QB.h - 16 - QB.d - 14) * Math.pow(Math.max(0, 1 - d / lim), 1.35); };
-      for (const o of [-QB.w / 2, QB.w / 2]) { let k = 0; for (let s = end[0]; s < end[1] - 1; s += 15, k++) { const e = Math.min(s + 15, end[1]), a = at(s, o, QB.d - 6), b = at(e, o, QB.d - 6), t = at(s, o, topY(s)), u = at(e, o, topY(e)); put(c, beam(a, b, 1.1)); put(c, beam(t, u, 1.1)); put(c, beam(a, t, .8)); put(c, k % 2 ? beam(a, u, .7) : beam(t, b, .7)); } for (const s of S) { put(c, beam(at(s, o, 38), at(s, o, QB.h - 14), 4)); put(c, beam(at(s, o, QB.h - 14), at(s, o, QB.h), 1.2)); stone.push(beam(at(s, o, -6), at(s, o, 38), 9)); } } for (const s of S) { put(c, beam(at(s, -QB.w / 2, QB.h - 18), at(s, QB.w / 2, QB.h - 18), 3)); stone.push(beam(at(s, -QB.w / 2, 32), at(s, QB.w / 2, 32), 8)); } }
     const add = (g, m) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; x.name = 'bridge'; x.matrixAutoUpdate = false; g.computeBoundingSphere(); scene.add(x); };
     const lit = c => c.mul(vec3(1, .72, .42)).mul(U.night).mul(.35).mul(smoothstep(130, 20, positionWorld.y));
     for (const [c, L] of steel) { const m = new THREE.MeshStandardNodeMaterial({ color: c, roughness: .62, metalness: .1 }), k = new THREE.Color(c); m.emissiveNode = lit(vec3(k.r, k.g, k.b)); add(mergeGeometries(L), m); }
