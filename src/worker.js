@@ -1,4 +1,4 @@
-import { MeshoptDecoder as D } from 'meshoptimizer';
+import './retry.js'; import { MeshoptDecoder as D } from 'meshoptimizer';
 function one(ab, at, tr) {
   const n = new DataView(ab).getUint32(at, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, at + 4, n))), base = at + 4 + n, out = {};
   for (const [k, b] of Object.entries(h.b)) {

@@ -2,11 +2,11 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway, rock; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite timber esplanade cycle deckedge riprap under".split())}
 _dem = None
-def Z(x, y): return hudson.level(x, y, wtc.level(x, y, duffy.level(x, y, raw_z(x, y))))
+def Z(x, y): return hudson.level(x, y, wtc.level(x, y, rock.level(x, y, duffy.level(x, y, raw_z(x, y)))))
 def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))
@@ -175,6 +175,7 @@ def tile(key):
     if not apr.is_empty: left = safe(shapely.difference, left, apr); drape(m, apr, "sidewalk", up, cells, tree)
     left = hudson.cycle(m, box, left, drape, cells, tree, up, ribbon)
     if key == duffy.TILE: left = safe(shapely.difference, left, duffy.region()); duffy.build(m, up)
+    if key == rock.TILE: left = safe(shapely.difference, left, rock.region()); g = safe(shapely.intersection, rock.paved(), left); left = safe(shapely.difference, left, g); drape(m, g, "plaza", up, cells, tree); rock.build(m, up)  # the skating rink's pit
     for k in ("rock", "pool", "track", "path", "court", "dirt", "bed", "sand", "grass"):
         g = safe(shapely.intersection, clip(k, box), left); parts.append((k, g)); left = safe(shapely.difference, left, g)
     left = hudson.ground(m, box, left, drape, cells, tree, up, ribbon, clip); pr = safe(shapely.intersection, pier, left); left = safe(shapely.difference, left, pr); sw = safe(shapely.intersection, clip("sidewalk", box), left); left = safe(shapely.difference, left, sw); hudson.undersides(m, box)
@@ -221,6 +222,7 @@ def tile(key):
         so = np.stack(met.frame(tr[:, 0], tr[:, 1]), 1); on = (np.abs(so[:, 0]) < 160) & (so[:, 1] > 20) & (so[:, 1] < 31); tr = tr.copy(); tr[on, :2] -= 1.6 * met.W  # the mapped rows sit about 1.6 m too far out: one of them would stand on the roadway
         tr = np.vstack([tr, met.trees()])
     tr = tr[subway.clear(tr, .3)]
+    if key == rock.TILE: q = rock.solid(); tr = tr[~shapely.contains_xy(q, tr[:, 0], tr[:, 1])]; tr = np.vstack([tr, rock.trees()]); lamps = lamps[~shapely.contains_xy(q, lamps[:, 0], lamps[:, 1])]
     def lift(a): 
         a = np.array(a, "f8").reshape(len(a), -1) if len(a) else np.zeros((0, 4)); return np.column_stack([a[:, :2], up(a[:, 0], a[:, 1]) if len(a) else np.zeros(0), a[:, 2:]])
     tr = lift(tr); on = np.flatnonzero(tw[:, 5] > 0); tr[len(tr) - len(tw) + on, 2] = tw[on, 5]

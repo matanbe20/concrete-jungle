@@ -59,7 +59,7 @@ export class Controls {
       const L = m.length(), d = m.clone().divideScalar(L), pad = walk ? R : 1.5, o = walk ? new THREE.Vector3(p.x, p.y - .7, p.z) : p, h = this.fast(o, d, L + pad, 'bm'); if (!h) break;
       const n = h.face.normal.clone(); if (walk) n.setY(0); if (n.lengthSq() < 1e-6) break; n.normalize(); const into = m.dot(n); if (into >= 0) break; const room = Math.max(0, h.distance - pad) * -d.dot(n); m.addScaledVector(n, -into - Math.min(room, -into)); this.vel.addScaledVector(n, -Math.min(0, this.vel.dot(n))); if (i === 2) m.set(0, 0, 0);
     }
-    if (walk) { this.rail(p, m); const Z = this.app.quarters?.blocks; if (Z?.(p.x + m.x, p.z + m.z)) { if (!Z(p.x + m.x, p.z)) m.z = 0; else if (!Z(p.x, p.z + m.z)) m.x = 0; else m.set(0, 0, 0); } const q = p.clone().add(m), y = this.floor(q); if (y === null) { this.vel.set(0, 0, 0); } else { p.x = q.x; p.z = q.z; } const t = (y ?? p.y - EYE) + EYE; p.y += (t - p.y) * (1 - Math.exp(-dt * 14)); }
+    if (walk) { this.rail(p, m); const Q = this.app.quarters?.blocks, R = this.app.rock, Z = (x, z) => Q?.(x, z) || R?.blocks(x, z); if (Z(p.x + m.x, p.z + m.z)) { if (!Z(p.x + m.x, p.z)) m.z = 0; else if (!Z(p.x, p.z + m.z)) m.x = 0; else m.set(0, 0, 0); } const q = p.clone().add(m), y = this.floor(q); if (y === null) { this.vel.set(0, 0, 0); } else { p.x = q.x; p.z = q.z; } const t = (y ?? p.y - EYE) + EYE; p.y += (t - p.y) * (1 - Math.exp(-dt * 14)); }
     else { p.add(m); p.x = clamp(p.x, -9000, 9000); p.z = clamp(p.z, -17000, 12000); p.y = clamp(p.y, Math.max(1, this.tiles.height(p.x, p.z)) + 1.5, 4000); }
   }
 }
