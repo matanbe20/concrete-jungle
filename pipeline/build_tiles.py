@@ -2,11 +2,11 @@
 import concurrent.futures as cf, gzip, json, math, sys, time, collections
 import numpy as np, shapely, mapbox_earcut as earcut
 from shapely import STRtree
-import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway, rock; from config import *
+import met, library, washington, bridges, duffy, terminal, wtc, hudson, subway, rock, yards; from config import *
 TS, CELL = 512, 8
 CLS = {k: i for i, k in enumerate("road sidewalk plaza grass path court white yellow curb deck pier pool track lake bulkhead dirt bed sand rock granite timber esplanade cycle deckedge riprap under".split())}
 _dem = None
-def Z(x, y): return hudson.level(x, y, wtc.level(x, y, rock.level(x, y, duffy.level(x, y, raw_z(x, y)))))
+def Z(x, y): return hudson.level(x, y, wtc.level(x, y, rock.level(x, y, duffy.level(x, y, yards.level(x, y, raw_z(x, y))))))
 def raw_z(x, y):
     global _dem
     if _dem is None: _dem = (np.load(WORK / "dem.npy", mmap_mode="r"), json.loads((WORK / "dem.json").read_text()))

@@ -156,10 +156,15 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Tenements and prewar blocks (`src/doorway.js`, `src/facade.js`, `pipeline/build_details.py`, `tests/test_doors.py`), checked against photos of Orchard Street and 450 West End Avenue: stone lintels, sills and bands in four trim colours; 17,497 street doors (tenements, and prewar blocks under 8 m wide) beside the shops; 3,617 limestone portals with lanterns, under the canopy where there is one; limestone bases of one to three storeys with a belt course; every shop has a glass door down to the pavement, and by day its window shows the goods instead of a pale glow
    - Known gaps there: two tenement door designs and one portal; corner shops have no corner entrance; no roll-down shutters; fire escapes are all black
    - Asked for with a photo of an Upper West Side side street: rows of brownstones wherever they really stand (old rowhouse blocks, from the city's building class and year built). Each house its own colour (brown, cream, pink, grey-blue, dark grey); tall stoop with solid sloping side walls, carved newel posts with domed caps and a handrail; arched doorway and parlour windows with iron grilles; rounded and angled bays; heavy cornice; railed area by the basement door, potted shrubs, wall lanterns. On the pavement: street trees in planted beds with low iron fences and flowers
-5. Vessel and Hudson Yards, Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
+5. Vessel and Hudson Yards: done (`src/vessel.js`, `src/shed.js`, `pipeline/yards.py`, `pipeline/yards_osm.py`, `tests/test_yards.mjs`)
+   - The Vessel built flight by flight, copper cladding that reflects sky, towers and paving; the square raised from the old rail yard (2.8 m) to street level; The Shed with its cushioned shell; 20 towers that the city's survey caught half-built now have their full mapped height
+   - Manhattan Bridge repainted: it was pale grey-blue, photos show a deep slate blue with pale trusses and cables
+   - Also fixed: glass faces that were drawn black because they were wound inside out (3,910 m2 across the city, now 56), and steep glass fronts drawn as blank roof
+   - Open there: observation deck of 30 Hudson Yards, tracks in the western yard, climbing the Vessel
+   Next: Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
-- Hand-detailed landmarks (Vessel and others), traffic on the Park Avenue Viaduct and the other bridges, people sitting on the red steps, more review rounds
+- Hand-detailed landmarks (see 5), traffic on the Park Avenue Viaduct and the other bridges, people sitting on the red steps, more review rounds
 - Performance work; WebGL2 fallback beyond the one view checked

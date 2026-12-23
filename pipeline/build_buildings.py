@@ -2,6 +2,7 @@
 Output: data/work/buildings.npz (vertex/index soup sorted by building) and buildings.json (attributes)."""
 import concurrent.futures as cf, glob, gzip, json, math, sys, time
 import numpy as np, pyogrio, shapely, mapbox_earcut as earcut
+import yards
 from pyproj import Transformer
 from config import RAW, WORK, CRS, OX, OY, FT
 
@@ -126,13 +127,20 @@ def extrude_part(g, y0, y1, sh, rh, dr, zfloor):
             if dr is None:
                 e = np.roll(r, -1, 0) - r; k = np.argmax(np.hypot(*e.T)); d = np.array([e[k][1], -e[k][0]])
             else: d = np.array([math.sin(math.radians(dr)), math.cos(math.radians(dr))])
-            d = d / np.linalg.norm(d); t = r @ d; t = (t - t.min()) / (np.ptp(t) or 1); zt = np.maximum(y1 - rh * t, zfloor)
+            d = d / np.linalg.norm(d); t = r @ d; t = (t - t.min()) / (np.ptp(t) or 1); zt = np.maximum(y1 - rh * t, max(zfloor, y0))
             q = np.column_stack([r, zt]); nn, ar = newell(q)
             if nn is not None: out.append((q, nn if nn[2] >= 0 else -nn, tri(r)))
         for i in range(n):
             j = (i + 1) % n; d2 = r[j] - r[i]; L = math.hypot(*d2)
             if L < .05: continue
             q = np.array([[*r[i], y0], [*r[j], y0], [*r[j], zt[j]], [*r[i], zt[i]]]); out.append((q, np.array([d2[1] / L, -d2[0] / L, 0]), np.array([[0, 1, 2], [0, 2, 3]])))
+    # every triangle faces the way its normal says: an inside-out face is drawn black
+    for q, nn, t in out:
+        t = np.asarray(t); w = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]) @ nn < 0; t[w] = t[w][:, ::-1]
+    # a tall face leaning less than about 17 degrees is a glass front, not a roof: the city tells them apart by the normal (.12)
+    lean = lambda q, nn: np.append(nn[:2] / np.linalg.norm(nn[:2]) * .9939, .11) if .11 < nn[2] < .30 and np.ptp(q[:, 2]) > 25 else nn
+    out = [(q, lean(q, nn), t) for q, nn, t in out]
+    out = [(q, nn, t) for q, nn, t in out if np.ptp(q[:, 2]) > .02 or abs(nn[2]) > .5]
     return out
 
 def model_faces(G, g):
@@ -285,13 +293,13 @@ def compile_one(k):
             zb = c[:, 2].min()
             if zb > zlow + 2.5: c = c.copy(); c[c[:, 2] < zb + .05, 2] -= par + .1
             u, s0, w = info[i]; d = np.column_stack([c[:, :2] @ u - s0, np.full(len(c), w), np.full(len(c), zt), np.full(len(c), max(hi, -50))])
-            e1, e2 = c[t[0][1]] - c[t[0][0]], c[t[0][2]] - c[t[0][0]]
-            if np.cross(e1, e2) @ n < 0: t = t[:, ::-1]
+            t = np.asarray(t); m = np.cross(c[t[:, 1]] - c[t[:, 0]], c[t[:, 2]] - c[t[:, 0]]).sum(0)  # by the whole face: a first triangle that is a sliver may point the wrong way
+            if m @ n < 0: t = t[:, ::-1]
         else:
             if i in sunk: c = c.copy(); c[:, 2] -= par
             d = np.column_stack([np.zeros(len(c)), np.full(len(c), -1.0), np.full(len(c), zt), np.full(len(c), -50.0)])
-            e1, e2 = c[t[0][1]] - c[t[0][0]], c[t[0][2]] - c[t[0][0]]
-            if np.cross(e1, e2)[2] < 0: t = t[:, ::-1]
+            t = np.asarray(t); m = np.cross(c[t[:, 1]] - c[t[:, 0]], c[t[:, 2]] - c[t[:, 0]]).sum(0)
+            if m[2] < 0: t = t[:, ::-1]
         V.append(c); N_.append(np.tile(n, (len(c), 1))); D.append(d); I.append(t + nv); nv += len(c)
     if not V: return k, None
     V = np.concatenate(V)
@@ -316,7 +324,10 @@ if __name__ == "__main__":
             o["wkb"] = shapely.to_wkb(x, output_dimension=3)
     print("model rejected as outdated", rej, round(time.time() - t0, 1), flush=True)
     (WORK / "height_conflicts.json").write_text(json.dumps(conflicts)); print("model taller than current record (model kept)", len(conflicts), conflicts[:12])
-    PG, PH = osm_parts(); T = shapely.STRtree(PG); used = 0
+    PG, PH = osm_parts(); SH = yards.shed()  # The Shed shares a record with 15 Hudson Yards; src/shed.js draws it
+    k = [i for i in range(len(PG)) if PG[i].intersection(SH).area < .7 * PG[i].area]; PG = [PG[i] for i in k]; PH = [PH[i] for i in k]; T = shapely.STRtree(PG); used = 0
+    for o in B:
+        if o["bin"] == yards.TOWER15: o["g"] = o["g"].difference(SH.buffer(.3)).buffer(-.5).buffer(.5); o["g"] = max(shapely.get_parts(o["g"]), key=lambda q: q.area); print("15 Hudson Yards without The Shed", round(o["g"].area))
     # the city file often splits one new tower's lot into several full-height records: merge them before matching
     grp = {}
     for o in B:
@@ -327,8 +338,23 @@ if __name__ == "__main__":
         for x in v[1:]:
             if x["g"].distance(v[0]["g"]) < 3: v[0]["g"] = shapely.unary_union([v[0]["g"], x["g"]]); v[0].setdefault("also", []).append(x["bin"]); gone.add(x["bin"])
     B[:] = [o for o in B if o["bin"] not in gone]; slab = []
+    # towers that both city sources caught half-built: where the mapped volumes stand far above whatever would be drawn, take those with their mapped heights
+    grown = []; BT = shapely.STRtree([o["g"] for o in B])
     for o in B:
-        if "wkb" in o or o["h"] < 20: continue
+        if o["g"].area < 200 or o["h"] < 8: continue
+        idx = [i for i in T.query(o["g"], predicate="intersects") if PG[i].intersection(o["g"]).area > .7 * PG[i].area]
+        if not idx: continue
+        top = max(PH[i][1] for i in idx); now = o["h"] if "wkb" not in o else shapely.get_coordinates(shapely.from_wkb(o["wkb"]), include_z=True)[:, 2].max() - o["base"]; tall = shapely.unary_union([PG[i] for i in idx if PH[i][1] > .8 * top]).area
+        if top < now * 1.35 + 12 or tall < max(150, .12 * o["g"].area): continue
+        # a neighbour's tower may overhang this one (Central Park Tower over the Art Students League): that part is not ours
+        up = [i for i in idx if PH[i][1] > .8 * top]
+        if all(PH[i][0] > 0 for i in up) and any(B[j] is not o and B[j]["h"] > .8 * top and B[j]["g"].distance(PG[i]) < 1 for i in up for j in BT.query(PG[i].buffer(1))): continue
+        o.pop("wkb", None); was = o["h"]; o["h"] = top; f = o["floors"]; o["floors"] = f = f if 2.7 < top / max(f, 1) < (7.5 if str(o["bin"]) in OVR else 6.5) else float(round(top / (3.2 if o["use"] == 1 else 4.0))); low = shapely.unary_union([PG[i] for i in idx if PH[i][0] < 1]); podium = min([PH[i][1] for i in idx if PH[i][1] > 8 and PH[i][0] < 1 and not PH[i][2]] + [25.0])
+        o["parts"] = [(PG[i], *PH[i], podium * .6) for i in idx]; rest = o["g"].difference(low.buffer(.6)).buffer(-.5).buffer(.5); grown.append((o["bin"], o["addr"], o["year"], round(was), round(now), round(top), f))
+        if rest.area > 25: o["parts"].append((rest, 0, min(podium, was), None, 0, None, 0))
+    print("city sources too old, mapped volumes used:", len(grown)); print(*grown, sep="\n"); (WORK / "grown.json").write_text(json.dumps(grown))
+    for o in B:
+        if "wkb" in o or o["h"] < 20 or "parts" in o: continue
         near = o["g"].buffer(3)
         idx = [i for i in T.query(near, predicate="intersects") if PG[i].intersection(near).area > .7 * PG[i].area and PH[i][1] <= o["h"] * 1.12]
         top = max((PH[i][1] for i in idx), default=0); un = shapely.unary_union([PG[i] for i in idx]) if idx else None
