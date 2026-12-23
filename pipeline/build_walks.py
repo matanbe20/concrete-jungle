@@ -16,7 +16,7 @@ ROCK = lambda a, b, w: ([rock.at(np.array([p[0]]), np.array([p[1]]))[0].round(1)
 SQUARE += [ROCK((-14, -30), (-14, 31), 12), ROCK((36, 6.2), (97, 6.6), 4), ROCK((36, -5.6), (97, -5.5), 4), ROCK((-8, 23), (34, 23), 5), ROCK((-8, -22), (34, -22), 4), ROCK((35.3, -20), (35.3, 22), 3), ROCK((97, 71), (97, 89), 4)]  # Rockefeller Plaza round the rink, the Channel Gardens, Atlas's forecourt
 SHORE = len(SQUARE); SQUARE += hudson.strolls() if __name__ == "__main__" or (WORK / "hudson.pkl").exists() else []
 def init():
-    global S, ROOF
+    global S, ROOF, STOOP; STOOP = STRtree(shapely.polygons(np.load(WORK / "stoops.npy")))
     S = pickle.load(open(WORK / "tiles_state.pkl", "rb")); B = np.load(WORK / "buildings.npz"); V, I, vo, io = B["V"], B["I"], B["vo"], B["io"]
     t = (I.astype("i8") + np.repeat(vo[:-1], np.diff(io))).reshape(-1, 3); a, b, c = V[t[:, 0], :2], V[t[:, 1], :2], V[t[:, 2], :2]
     k = np.abs((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])) > .1; ROOF = STRtree(shapely.polygons(np.stack([a[k], b[k], c[k], a[k]], 1).astype("f8")))
@@ -26,7 +26,7 @@ def blocked(P):  # everything people cannot stand on around these streets (they 
     for T in (S["road"][0], ROOF, *(S[n][0] for n in ("water", "lake", "grass", "bed", "pool", "court"))):
         g = T.geometries[T.query(box, predicate="intersects")]
         if len(g): u = shapely.union_all(shapely.intersection(shapely.make_valid(g), box)); u = shapely.difference(u, MET) if T is S["grass"][0] else shapely.difference(u, shapely.union(washington.opening(), duffy.quad())) if T is ROOF else u; u = shapely.difference(u, hudson.state()["fixed"]) if T is S["water"][0] and hudson.ZONE.intersects(box) else u; shapely.prepare(u); L.append(u)
-    g = shapely.union_all([met.solid(), library.solid(), washington.solid(), shapely.Point(*duffy.STATUE).buffer(2.6), shapely.Polygon([terminal.en(*p) for p in ((-3, -14.5), (88.6, -14.5), (88.6, 0), (-3, 0))]), shapely.Polygon([terminal.en(*p) for p in ((36, -46.5), (50.8, -46.5), (50.8, -89.5), (36, -89.5))])]); g = shapely.union_all([g, subway.solid(box), rock.solid()]); shapely.prepare(g); return L + [g]
+    g = shapely.union_all([met.solid(), library.solid(), washington.solid(), shapely.Point(*duffy.STATUE).buffer(2.6), shapely.Polygon([terminal.en(*p) for p in ((-3, -14.5), (88.6, -14.5), (88.6, 0), (-3, 0))]), shapely.Polygon([terminal.en(*p) for p in ((36, -46.5), (50.8, -46.5), (50.8, -89.5), (36, -89.5))])]); g = shapely.union_all([g, subway.solid(box), rock.solid(), *STOOP.geometries[STOOP.query(box)]]); shapely.prepare(g); return L + [g]
 def side(P, f, w, o, reach, L, wide=9):
     d = np.diff(P, axis=0); l = np.hypot(*d.T); s = np.concatenate([[0], np.cumsum(l)]); n = int(s[-1] // STEP)
     if n < 5: return []

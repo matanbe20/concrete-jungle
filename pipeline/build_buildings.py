@@ -26,6 +26,12 @@ def style_of(cls, use, year, floors, h, hist):
     if floors >= 7: return "prewar"
     if c in "ABS" and year <= 1920 and floors <= 5 and h < 21: return "brownstone"
     return "tenement"
+def rowhouse(o, year, floors):
+    """One-family houses built in rows, 4 to 7 m wide, whatever they are used for today: most were later cut up into flats, so the tax class calls them apartments. Tenements stand on 25 ft (7.6 m) lots."""
+    c = o["cls"] or " "
+    if not (year and 1820 < year <= 1920 and 2.5 <= floors <= 5.5 and o["h"] < 23) or c[0] not in "ABCSRN" or c[:2] == "C8": return False
+    r = shapely.minimum_rotated_rectangle(o["g"]); q = shapely.get_coordinates(r); w = min(np.hypot(*(q[1] - q[0])), np.hypot(*(q[2] - q[1]))) if len(q) > 3 else 0
+    return w >= 3.8 and (w < 7.15 or (w < 8.2 and floors <= 4.5 and c[:2] not in ("C4", "C7")) or (c[0] in "AB" and w < 12))
 FLOOR_H = dict(brownstone=3.5,tenement=3.2,prewar=3.35,castiron=4.2,curtain=3.95,postwar=2.95,deco=3.6,glassres=3.2,civic=4.6,industrial=3.9,park432=4.7,empire=3.7,chrysler=3.7)
 
 OVR = json.loads((__import__('pathlib').Path(__file__).parent / 'overrides.json').read_text())
@@ -51,6 +57,7 @@ def load_tables():
         o["year"] = y; est |= (0 if y else 1)
         if o["h"] <= 0: o["h"] = 4.0; est |= 2
         st = style_of(o["cls"], o["use"], y, fl if fl else o["h"] / 3.5, o["h"], r.get("histdist"))
+        if st in ("brownstone", "tenement"): st = "brownstone" if rowhouse(o, y, fl if fl else o["h"] / 3.5) else "tenement"
         # PLUTO floors describe the lot's tallest building: accept only when the storey height is plausible
         fh = o["h"] / fl if fl >= 1 else 0
         if not (2.5 <= fh <= 7.5) : fl = max(1, round(o["h"] / FLOOR_H[st])); est |= 4

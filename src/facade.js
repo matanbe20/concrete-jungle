@@ -1,12 +1,12 @@
 // One material for every building. Window grid comes from the real floor count; glass is interior-mapped.
-import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { FLATIRON } from './flatiron.js'; import { MOMA_TOWER, ONE57, CURVES, G57 } from './row.js'; import { BOOTH } from './duffy.js'; import { TERMINAL, terminalShift } from './terminal.js';
+import { houseColor } from './rowhouse.js'; import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { FLATIRON } from './flatiron.js'; import { MOMA_TOWER, ONE57, CURVES, G57 } from './row.js'; import { BOOTH } from './duffy.js'; import { TERMINAL, terminalShift } from './terminal.js';
 import { h1, pulse, sparkle } from './pattern.js'; import { ONE_WTC } from './onewtc.js'; import { INTREPID } from './hudson.js'; import { OCULUS, ARTS } from './wtc.js'; import { BENNETT } from './herald.js'; import { MACYS, MACYS_CORNER, macysShift } from './macys.js'; import { MET, metShift } from './met.js'; import { EMPIRE } from './empire.js'; import { LIBRARY, libraryShift } from './library.js'; import { ARCH } from './washington.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
 import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
 import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js'; import { screenLight } from './screenlight.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
 //            brownstone tenement prewar castiron curtain postwar deco glassres civic industrial
 const S = {
-  bay:   [2.15, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45],
+  bay:   [1.85, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45],
   half:  [.255, .235, .255, .385, .475, .330, .230, .455, .260, .400, .335, .27, .235],
   sill:  [.20, .24, .24, .16, .05, .27, .22, .07, .20, .18, .165, .16, .22],
   head:  [.84, .80, .82, .88, .96, .80, .84, .94, .84, .86, .835, .86, .84],
@@ -46,11 +46,11 @@ export function facadeMaterial(tex, table) {
   const nW = varying(normalGeometry, 'vN');
   const col = property('vec3', 'fCol'), rough = property('float', 'fR'), metal = property('float', 'fM'), emi = property('vec3', 'fE'), nor = property('vec3', 'fN'), aoP = property('float', 'fA'), cvP = property('float', 'fCv');
   const surf = Fn(() => {
-    const P = positionWorld, N = normalize(nW).toVar(), ground = A.x, floors = max(A.z, 1), style = A.w.round(), year = B.x, seed = B.y, retail = B.z, use = B.w, H = C.z;
+    const P = positionWorld, N = normalize(nW).toVar(), ground = A.x, style = A.w.round(), rowh = style.lessThan(.5).and(B.z.lessThan(.5)).and(C.z.greaterThan(7.5)), /* pipeline/build_details.py counts storeys the same way */ floors = select(rowh, C.z.sub(2.35).div(3.45).round().max(1).add(1), max(A.z, 1)), year = B.x, seed = B.y, retail = B.z, use = B.w, H = C.z;
     const V = normalize(cameraPosition.sub(P)), dist = cameraPosition.sub(P).length(), back = faceDirection.lessThan(0);
     const grid = C.y.sub(140).round(), gridded = grid.greaterThan(-.5), pickG = (k, was) => select(gridded, pick(GRID[k], grid), was), wool = C.y.equal(104), wfc = grid.equal(0).and(gridded);
     const layer = pick(S.layer, style), jit = hash(seed.mul(9173.3)), tone = hash(seed.mul(411.7));
-    const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar(); If(gridded, () => { base.assign(pickC(GRID.wall, grid)); });
+    const base = mix(pickC(pal.map(p => p[0]), style), pickC(pal.map(p => p[1]), style), smoothstep(.35, .65, jit)).mul(mix(.78, 1.18, tone)).toVar(); If(gridded, () => { base.assign(pickC(GRID.wall, grid)); }); If(rowh, () => { base.assign(houseColor(seed)); });
     const isWall = W.greaterThan(.001).and(abs(N.y).lessThan(.5));
     cvP.assign(0); col.assign(base); rough.assign(.85); metal.assign(0); emi.assign(vec3(0)); nor.assign(select(back, N.negate(), N)); aoP.assign(skyVis(P.y.sub(ground).add(select(N.y.greaterThan(.5), 6, 0)), 0));
     If(isWall.not(), () => { // roofs: tar, gravel, pavers and light membranes by seed and age
@@ -58,7 +58,7 @@ export function facadeMaterial(tex, table) {
       const rc = mix(vec3(.085, .083, .08), mix(vec3(.30, .29, .27), vec3(.52, .52, .50), hash(seed.mul(77.7))), step(.42, hash(seed.mul(31.3))));
       col.assign(rc.mul(g.r.mul(.7).add(.3)).mul(mix(.72, 1.08, g2))); rough.assign(mix(.92, .35, U.wet.mul(g2)));
     }).Else(() => {
-      const T = normalize(vec3(N.z.negate(), 0, N.x)).negate(), y = P.y.sub(ground), h1f = select(retail.greaterThan(.5).and(style.notEqual(0)), H.div(floors).mul(1.22).clamp(3.6, 6.5), H.div(floors));
+      const T = normalize(vec3(N.z.negate(), 0, N.x)).negate(), y = P.y.sub(ground), h1f = select(rowh, 2.35, select(retail.greaterThan(.5).and(style.notEqual(0)), H.div(floors).mul(1.22).clamp(3.6, 6.5), H.div(floors)));
       const fh = select(floors.greaterThan(1.5), H.sub(h1f).div(max(floors.sub(1), 1)), H), bw0 = pickG('bay', select(wool, 1.95, 1).mul(select(wool, 1, pick(S.bay, style).mul(mix(.9, 1.12, hash(seed.mul(57.1))))))), n = max(floor(W.div(bw0).add(.35)), 1), bw = W.div(n), slim = W.lessThan(1.3);
       const fy = y.sub(h1f).div(fh), low = y.lessThan(h1f), bx = u.div(bw);
       const glassy = style.equal(4).or(style.equal(7)), isBlind = gridded.and(grid.equal(3)).or(P.y.lessThan(blind)).or(blind.greaterThan(-20).and(floors.lessThan(13)).and(h1(vec2(floor(bx).add(3), seed.mul(613))).greaterThan(.4))).and(glassy.not()).or(slim).or(y.lessThan(-.2));
@@ -72,12 +72,12 @@ export function facadeMaterial(tex, table) {
       const trump = known.and(fin.equal(4)).and(H.greaterThan(202)).and(H.lessThan(204)); const machF = mix(17, 31, hash(seed.mul(97.3))).floor(), louv = select(glassy.and(floors.greaterThan(26)).and(low.not()).and(hash(seed.mul(151.3)).lessThan(.5)).and(trump.not()), pulse(fy.div(machF).add(hash(seed.mul(19.1))), float(0), float(1).div(machF), wy.div(machF)), 0); // a machinery floor with dark louvres every dozen or two storeys
       const cov = pulse(bx, a0, a1, wx).mul(pulse(gy, b0, b1, select(low, clamp(fwidth(y.div(h1f)), 1e-4, 4), wy))).mul(topGap).mul(select(isBlind, 0, 1)).mul(louv.oneMinus()).toVar();
       // masonry
-      const muv = vec2(u, P.y).div(select(layer.lessThan(1.5), 2.1, 3.4)), ash = gridded.and(grid.greaterThan(12.5)), av = P.y.div(.76), ab = vec2(u.div(1.52).add(floor(av).mul(.5)), av), aw = clamp(fwidth(ab), 1e-4, 1), aj = max(smoothstep(vec2(.5).sub(vec2(.004, .008)).sub(aw), vec2(.5).sub(vec2(.002, .004)), abs(fract(ab).sub(.5))).x, smoothstep(vec2(.5).sub(vec2(.004, .008)).sub(aw), vec2(.5).sub(vec2(.002, .004)), abs(fract(ab).sub(.5))).y).mul(smoothstep(.25, .04, max(aw.x, aw.y))), md = select(ash, vec3(h1(floor(ab)).mul(.10).add(.95).mul(aj.mul(.35).oneMinus())), texture(tex.facadediff, muv).depth(int(layer)).rgb.mul(2)), arm = select(ash, vec3(1, .78, 0), texture(tex.facadearm, muv).depth(int(layer)).xyz), mn = texture(tex.facadenor, muv).depth(int(layer)).xyz.mul(2).sub(1);
+      const muv = vec2(u, P.y).div(select(layer.lessThan(1.5), 2.1, 3.4)), ash = gridded.and(grid.greaterThan(12.5)).or(rowh.and(isBlind.not())), av = P.y.div(.76), ab = vec2(u.div(1.52).add(floor(av).mul(.5)), av), aw = clamp(fwidth(ab), 1e-4, 1), aj = max(smoothstep(vec2(.5).sub(vec2(.004, .008)).sub(aw), vec2(.5).sub(vec2(.002, .004)), abs(fract(ab).sub(.5))).x, smoothstep(vec2(.5).sub(vec2(.004, .008)).sub(aw), vec2(.5).sub(vec2(.002, .004)), abs(fract(ab).sub(.5))).y).mul(smoothstep(.25, .04, max(aw.x, aw.y))), md = select(ash, vec3(h1(floor(ab)).mul(select(rowh, .05, .10)).add(.95).mul(aj.mul(select(rowh, .16, .35)).oneMinus())), texture(tex.facadediff, muv).depth(int(layer)).rgb.mul(2)), arm = select(ash, vec3(1, .78, 0), texture(tex.facadearm, muv).depth(int(layer)).xyz), mn = texture(tex.facadenor, muv).depth(int(layer)).xyz.mul(2).sub(1);
       const big = mx_noise_float(vec2(u.mul(.11).add(seed.mul(100)), P.y.mul(.05))), streak = mx_noise_float(vec2(u.mul(1.7).add(seed.mul(50)), P.y.mul(.07)));
       const wall = base.mul(mix(vec3(1), md, .8)).mul(big.mul(.16).add(1)).mul(streak.mul(.10).add(1)).toVar();
       wall.assign(select(isBlind.and(glassy.not()).and(gridded.not()), mix(wall, vec3(.30, .15, .105).mul(md), .55), wall));
       // stone base, belt courses, sills and lintels, cornice
-      const trim = mix(base.mul(1.35).add(.05), vec3(.60, .55, .46), .55), masonry = select(glassy.or(isBlind), 0, 1);
+      const trim = select(rowh, base.mul(1.14), mix(base.mul(1.35).add(.05), vec3(.60, .55, .46), .55)), masonry = select(glassy.or(isBlind), 0, 1);
       const baseC = select(low, 1, 0).mul(select(style.equal(2).or(style.equal(6)).or(style.equal(8)), 1, 0)), sl = pulse(bx, a0.sub(.035), a1.add(.035), wx).mul(max(pulse(gy, b0.sub(.045), b0, wy), pulse(gy, b1, b1.add(.055), wy))).mul(select(style.equal(5), .25, .85));
       const belt = pulse(fy.div(select(floors.greaterThan(9), 6, 100)), float(0), float(.035), wy.div(6)).mul(select(low, 0, 1));
       wall.assign(mix(wall, trim, clamp(baseC.add(sl).add(belt), 0, 1).mul(masonry)));

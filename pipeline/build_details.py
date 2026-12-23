@@ -5,7 +5,7 @@ import json, pickle, sys, numpy as np, shapely
 from shapely import STRtree
 from config import *
 from build_tiles import Z as dem, local
-KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower railb railh string pile lampb lamph".split())}
+KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower railb railh string pile lampb lamph rstoop rdoor rwin rlint rbay rbaya bed".split())}
 rng = np.random.default_rng(11); OUTR = []
 def put(k, x, n, z, ry, sx=1, sy=1, sz=1, seed=None):
     x = np.atleast_1d(np.asarray(x, "f8")); m = len(x); f = lambda v: np.broadcast_to(np.asarray(v, "f8"), m)
@@ -13,7 +13,7 @@ def put(k, x, n, z, ry, sx=1, sy=1, sz=1, seed=None):
 def thash(v): # three.js hash()
     s = (np.asarray(v, "f8").astype("u8") * 747796405 + 2891336453) & 0xffffffff; w = (((s >> ((s >> 28) + 4)) ^ s) * 277803737) & 0xffffffff; return (((w >> 22) ^ w) & 0xffffffff) / 2 ** 32
 S = pickle.load(open(WORK / "tiles_state.pkl", "rb"))
-BAY = np.array([2.15, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45]); SILL = np.array([.20, .24, .24, .16, .05, .27, .22, .07, .20, .18, .165, .16, .22])
+BAY = np.array([1.85, 2.25, 2.55, 2.10, 1.55, 3.40, 2.45, 2.90, 3.60, 3.60, 4.75, 2.55, 2.45]); SILL = np.array([.20, .24, .24, .16, .05, .27, .22, .07, .20, .18, .165, .16, .22])
 
 def buildings(then=None):
     q = np.load(WORK / "buildings.npz"); V, N, D, vo, Ix, io = q["V"], q["N"], q["D"], q["vo"], q["I"], q["io"]; A = json.loads((WORK / "buildings.json").read_text()); T = np.fromfile(OUT / "buildings.bin", "<f4").reshape(-1, 12); assert len(T) == len(A)
@@ -24,7 +24,7 @@ def buildings(then=None):
     for off in (1.5, 4.5): 
         for f in (.35, .65): p = o + t * (W * f)[:, None] + n * off; street[np.unique(ST.query(shapely.points(p), predicate="within")[0])] = True
     vis = wt - np.maximum(bl, g); ok = street & (vis > 3) & (zmin < g + 6) & (T[b, 9] == T[b, 9]); b, o, n, t, W, wt, bl, g, fl, st, yr, seed, ret, use, H = (x[ok] for x in (b, o, n, t, W, wt, bl, g, fl, st, yr, seed, ret, use, H)); m = len(b); ry = np.arctan2(n[:, 0], -n[:, 1]); print("street walls", m, "on", len(np.unique(b)), "buildings")
-    h1 = np.where((ret > .5) & (st != 0), np.clip(H / fl * 1.22, 3.6, 6.5), H / fl); fh = np.where(fl > 1.5, (H - h1) / np.maximum(fl - 1, 1), H); bw0 = BAY[st] * (.9 + .22 * thash(np.float32(seed) * np.float32(57.1))); k = np.maximum(np.floor(W / bw0 + .35), 1); bw = W / k; masonry = np.isin(st, [0, 1, 2, 6, 8]); r = np.random.default_rng(3).random((m, 8)); modelled = np.isin(b, [1269, 25951])
+    h1 = np.where((ret > .5) & (st != 0), np.clip(H / fl * 1.22, 3.6, 6.5), H / fl); row = (st == 0) & (ret < .5) & (H > 7.5); lev = np.maximum(np.round((H - 2.35) / 3.45), 1); fl = np.where(row, lev + 1, fl); h1 = np.where(row, 2.35, h1); fh = np.where(fl > 1.5, (H - h1) / np.maximum(fl - 1, 1), H); bw0 = BAY[st] * (.9 + .22 * thash(np.float32(seed) * np.float32(57.1))); k = np.maximum(np.floor(W / bw0 + .35), 1); bw = W / k; masonry = np.isin(st, [0, 1, 2, 6, 8]); r = np.random.default_rng(3).random((m, 8)); modelled = np.isin(b, [1269, 25951])
     # wall outlines can be stepped: an item is kept only where the wall's own triangles cover its spot
     gid = np.full(len(D), -1); gid[np.nonzero(w)[0]] = inv; new = np.full(len(ok), -1); new[ok] = np.arange(ok.sum()); tri = (Ix.astype("i8") + np.repeat(vo[:-1], np.diff(io))).reshape(-1, 3); tg = gid[tri]; tri = tri[(tg[:, 0] >= 0) & (tg == tg[:, :1]).all(1)]; k3 = new[gid[tri[:, 0]]]; tri, k3 = tri[k3 >= 0], k3[k3 >= 0]
     ring = np.stack([D[tri, 0] + k3[:, None] * 400.0, V[tri, 2].astype("f8")], -1); FACE = STRtree(shapely.polygons(np.concatenate([ring, ring[:, :1]], 1)))
@@ -45,7 +45,7 @@ def buildings(then=None):
     AC = []
     i = np.nonzero(np.isin(st, [0, 1, 2, 5, 8]) & (use < 1.5) & (yr < 1985) & (fl >= 3) & ~modelled)[0]
     for a in i:
-        s = np.arange(1, int(min(fl[a], 22))); K = int(k[a]); m_ = rng.random((len(s), K)) < .05 + .17 * r[a, 2]; y, x = np.nonzero(m_); z = g[a] + h1[a] + y * fh[a] + SILL[st[a]] * fh[a]; ok = (z > bl[a] + .3) & (z < wt[a] - 2)
+        s = np.arange(3 if row[a] else 1, int(min(fl[a], 22))); K = int(k[a]); m_ = rng.random((len(s), K)) < .05 + .17 * r[a, 2]; y, x = np.nonzero(m_); z = g[a] + h1[a] + y * fh[a] + SILL[st[a]] * fh[a]; ok = (z > bl[a] + .3) & (z < wt[a] - 2) & ((y >= 2) | ~row[a])
         if ok.any(): AC.append(np.column_stack([np.full(ok.sum(), a), (x[ok] + .5) * bw[a], z[ok]]))
     AC = np.concatenate(AC); a = AC[:, 0].astype(int); f = on(a, AC[:, 1], AC[:, 2] + .5); drop.append(int((~f).sum())); a, AC = a[f], AC[f]; e = P(a, AC[:, 1]); put("ac", e[:, 0], e[:, 1], AC[:, 2], ry[a]); print("dropped where the wall is lower: cornices, air-conditioners", drop)
     # shop awnings, one shop is three bays wide as on the signs
@@ -57,7 +57,24 @@ def buildings(then=None):
     # entrance canopies of larger apartment houses, stoops of row houses: widest street wall of each building
     big = np.zeros(m, bool); od = np.lexsort((-W, b)); fb = np.concatenate([[True], b[od][1:] != b[od][:-1]]); big[od[fb]] = True
     i = np.nonzero(big & (use < 1.5) & (fl >= 9) & (W > 12) & (r[:, 3] < .55) & np.isin(st, [2, 5, 1, 8]) & (bl < g + 2))[0]; e = P(i, W[i] / 2); put("canopy", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], 1, 1, 1, r[i, 4])
-    i = np.nonzero(big & (st == 0) & (use < 1.5) & (ret < .5) & (fl >= 3) & (fl <= 6) & (W > 4) & (W < 9.5) & (bl < g + 2) & (yr < 1925))[0]; e = P(i, np.where(r[i, 5] < .85, .5, k[i] - .5) * bw[i]); put("stoop", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], np.clip(bw[i] / 2.15, .8, 1.15), 1, 1, seed[i])
+    # rowhouses (the street wall of each): the parlour floor lies 2.35 m up, reached by a stoop as long as the pavement allows; where it is too narrow the door is at street level
+    i = np.nonzero(big & row & (W > 3.6) & (W < 13) & (bl < g + 2) & (yr < 1925))[0]; K = k[i]; left = r[i, 5] < .85; half_ = np.minimum(1.06 * np.clip(bw[i] / 1.85, .85, 1.12), W[i] / 2); du = np.where(left, np.maximum(.5 * bw[i], half_), W[i] - np.maximum(.5 * bw[i], half_)); e = P(i, du); f = on(i, du, g[i] + 3.6); i, K, left, du, e = i[f], K[f], left[f], du[f], e[f]
+    RT = STRtree(S["road"][1]); room = np.full(len(i), 9.0)
+    for q in np.arange(9, .4, -.25): room[np.unique(RT.query(shapely.points(e + n[i] * q), predicate="within")[0])] = q
+    zs = dem(*(e + n[i] * 1.8).T) + .15; rise = g[i] + 2.35 - zs; proj = np.clip(room - 1.9, 0, 4.1); tall = (proj > 2.4) & (rise > 1.3) & (rise < 3.4); sx, sy = bw[i] / 1.85, fh[i] / 3.45; j = i[tall]; w = np.clip(sx[tall], .85, 1.12)
+    put("rstoop", e[tall, 0], e[tall, 1], zs[tall], ry[j], w, rise[tall] / 2.35, proj[tall] / 3.7, seed[j]); put("rdoor", e[tall, 0], e[tall, 1], g[j] + 2.35, ry[j], w, np.minimum(sy[tall], 1.08), 1, seed[j]); low = ~tall; put("rdoor", e[low, 0], e[low, 1], zs[low], ry[i[low]], np.clip(sx[low], .8, 1) * .9, .66, .8, seed[i[low]])
+    arched = r[i, 6] < .5; kind = np.where((K >= 3) & (lev[i] >= 2) & (bw[i] * 2 < W[i] + .1), np.where(r[i, 7] < .30, 1, np.where(r[i, 7] < .50, 2, 0)), 0); mid = np.where(K >= 3, np.where(left, 2, K - 2), 1) * bw[i]; z1 = g[i] + 2.35 + fh[i]; ok = on(i, mid - 1, z1 + 2.4) & on(i, mid + 1, z1 + 2.4) & (z1 + fh[i] * 1.1 < wt[i] - .8); kind[~ok] = 0
+    for q, o_ in ((1, "rbay"), (2, "rbaya")): f = kind == q; e2 = P(i[f], mid[f]); put(o_, e2[:, 0], e2[:, 1], z1[f] + .12, ry[i[f]], np.minimum(2 * bw[i[f]], 3.6) / 2.85, sy[f], np.where(room[f] < 3.5, .7, 1), seed[i[f]])
+    for s_ in (0, 1):
+        a = np.repeat(np.arange(len(i)), K.astype(int)); c = np.concatenate([np.arange(int(q)) for q in K]); door = c == np.where(left, 0, K - 1)[a]; u = (c + .5) * bw[i[a]]; z0 = g[i[a]] + 2.35 + s_ * fh[i[a]]
+        under = (kind[a] > 0) & (np.abs(u - mid[a]) < bw[i[a]] * 1.1); keep = (~door | ~tall[a]) & (arched[a] | ~under) if s_ == 0 else ~under; keep &= on(i[a], u, z0 + 2.6); a, u, z0 = a[keep], u[keep], z0[keep]; e2 = P(i[a], u); f = arched[a] & (s_ == 0)
+        for m_, o_ in ((f, "rwin"), (~f, "rlint")): put(o_, e2[m_, 0], e2[m_, 1], z0[m_], ry[i[a[m_]]], sx[a[m_]], sy[a[m_]], 1, seed[i[a[m_]]])
+    # railed areas before the basement, some planted; what people have to walk round
+    da = np.minimum(proj * .42, 1.5); ends = np.where(left, W[i], 0.0); near_ = du + np.where(left, 1, -1) * 1.02 * np.clip(sx, .85, 1.12); L_ = np.abs(ends - near_); f = tall & (L_ > .8); q = i[f]; c = P(q, (ends + near_)[f] / 2, da[f]); zz = dem(c[:, 0], c[:, 1]) + .12; put("fence", c[:, 0], c[:, 1], zz, ry[q], L_[f], .95, 1); c2 = P(q, np.clip(ends[f], .05, W[q] - .05), da[f] / 2); put("fence", c2[:, 0], c2[:, 1], zz, ry[q] + np.pi / 2, da[f], .95, 1)
+    h = r[q, 1] < .45; c3 = P(q, (ends + near_)[f] / 2, da[f] * .62); put("hedge", c3[h, 0], c3[h, 1], zz[h], ry[q[h]], L_[f][h] * .75, .55 + .3 * r[q[h], 2], .45)
+    t_, n_ = t[j], n[j]; a = P(j, du[tall] - 1.04 * w); b_ = P(j, du[tall] + 1.04 * w); out = n_ * (proj[tall] + .25)[:, None]; np.save(WORK / "stoops.npy", np.stack([a, b_, b_ + out, a + out], 1)); print("rowhouses", len(i), "with stoop", len(j), "stoop length m", np.percentile(proj[tall], [5, 50, 95]).round(1), "rise", np.percentile(rise[tall], [5, 50, 95]).round(2), "bays", int((kind > 0).sum()))
+    # planted beds round the street trees before them
+    TQ = S["trees"]; N_ = STRtree(shapely.points(e)); q, dist = N_.query_nearest(shapely.points(TQ[:, :2]), max_distance=9, return_distance=True, all_matches=False); f = r[i[q[1]], 3] < .62; tq, hq = q[0][f], i[q[1][f]]; c = TQ[tq, :2]; put("bed", c[:, 0], c[:, 1], dem(c[:, 0], c[:, 1]) + .13, ry[hq] + np.pi, 1, 1, 1); print("tree beds", len(tq))
     if then: then(locals())
 
 import washington, wtc, hudson; FOUNTAIN = shapely.union(washington.disc(washington.R + 1), wtc.region().buffer(8))  # modelled by hand

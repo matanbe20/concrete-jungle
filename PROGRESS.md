@@ -36,6 +36,7 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Fixed: a tile that unloaded and loaded again crashed the animation loop. Fixed: dropped tiles leaked 540-790 MB per round trip of the island. Now 337 MB heap and 633 MB GPU, flat over three round trips (`tests/test_roam.mjs`).
 
 - Colour and light rebalanced against a real photo of the Brooklyn Bridge view (`tools/colour.mjs`). Sky fill light was several times too strong. Darkest 1 % of the image 0.43 -> 0.22 (photo 0.03), median brightness 0.80 -> 0.50 (photo 0.46), mean saturation 0.13 -> 0.24 (photo 0.28). Shadows are still lighter than in the photo.
+- Colours a little stronger by day at the user's request: final saturation 1.22 -> 1.40, fading back to 1.22 at night, where street light and screens were already strong. Mean saturation of the picture: brownstone street 0.24 -> 0.27, Central Park 0.28 -> 0.33, midtown from above 0.21 -> 0.23. 1.55 was tried and made the park neon green
 - Fixed: glass towers turned solid navy at a distance, and buildings outside Manhattan had black roofs (division by zero). Glass now has silver, gray, blue, green and bronze tints and the same reflection term near and far.
 
 - Street signs: 7,019 signs with 850 real names from the city centerline file, on real sidewalk corners, sharing the signal pole where there is one. Ten sampled crossings checked against OpenStreetMap signals (`tests/test_signs.py`).
@@ -149,6 +150,10 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Fixed with it: a failed download is tried again up to three times and an unknown view in the address no longer stops the start (`src/retry.js`, `tests/test_retry.mjs`)
    - Known gaps there: skaters walk rather than glide, reliefs over the doors missing, no roof gardens, no Top of the Rock deck details, no angels in the Channel Gardens at Christmas, the tree does not light the plaza
 4. Ordinary buildings: brownstones, tenements, prewar blocks (doorways, stoops, cornices, storefronts)
+   - Brownstones done (`src/rowhouse.js`, `rowhouse` in `pipeline/build_buildings.py`, `pipeline/build_details.py`, `tests/test_rowhouse.py`): 6,450 rowhouses had been drawn as tenements, now recognised by their width. 7,703 fronts with one of 16 stone colours each; 6,366 tall stoops with solid side walls, domed posts and handrail; arched doors with lantern, parlour windows with iron grilles or stone hoods, round and angled bays, railed areas, 3,148 fenced flower beds round street trees. The crowd walks round the stoops
+   - Frame time there about the same as at Rockefeller Center in the same run (14.6 against 13.7 to 14.8 ms, while another program used the graphics card; to be repeated on an idle machine)
+   - Known gaps there: the visitor walks through stoops instead of up them; one stoop design; no door under the stoop; no house numbers
+   - Still to do: tenements and prewar blocks
    - Asked for with a photo of an Upper West Side side street: rows of brownstones wherever they really stand (old rowhouse blocks, from the city's building class and year built). Each house its own colour (brown, cream, pink, grey-blue, dark grey); tall stoop with solid sloping side walls, carved newel posts with domed caps and a handrail; arched doorway and parlour windows with iron grilles; rounded and angled bays; heavy cornice; railed area by the basement door, potted shrubs, wall lanterns. On the pavement: street trees in planted beds with low iron fences and flowers
 5. Vessel and Hudson Yards, Central Park (Bethesda, Bow Bridge, Belvedere), Williamsburg and Queensboro Bridges, Guggenheim, High Line, UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
