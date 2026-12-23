@@ -1,0 +1,29 @@
+// Light thrown by the Times Square screens. Every screen counts as a lamp with its real size, place and direction and the average colour of the picture it shows right now.
+// Their light is summed on the CPU in a coarse 3D grid over the square (about 6 m cells); streets, walls, cars and people look it up. When a picture changes, only that screen's share is replaced.
+import * as THREE from 'three/webgpu'; import { Fn, If, uniform, texture3D, positionWorld, vec3, float, smoothstep, min, max } from 'three/tsl'; import { U } from './env.js';
+const LO = [-370, 6, -1830], SIZE = [690, 84, 1120], N = [104, 12, 168], REACH = 62, D = new Uint16Array(N[0] * N[1] * N[2] * 4), F = new Float32Array(N[0] * N[1] * N[2] * 3);
+const tex = new THREE.Data3DTexture(D, ...N); tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.unpackAlignment = 1; tex.needsUpdate = true;
+// light arriving at a point (linear colour); n: which way the surface faces. Zero away from the square
+export const gain = uniform(5);
+export const screenLight = Fn(([n]) => { const q = positionWorld.add(n.mul(3)).sub(vec3(...LO)).div(vec3(...SIZE)).toVar(), e = min(min(q.x, q.x.oneMinus()), min(q.z, q.z.oneMinus())), o = vec3(0).toVar(); If(e.greaterThan(0).and(q.y.lessThan(1)), () => { o.assign(texture3D(tex, vec3(q.x, max(q.y, .5 / N[1]), q.z), 0).rgb.mul(smoothstep(0, .06, e)).mul(smoothstep(1, .8, q.y)).mul(U.night.mul(.94).add(.06)).mul(gain)); }); return o; });
+// the shader's hash(), so that both sides agree on which picture is up
+const hash = s => { const a = (Math.imul(s >>> 0, 747796405) + 2891336453) >>> 0, w = Math.imul((a >>> ((a >>> 28) + 4)) ^ a, 277803737) >>> 0; return (((w >>> 22) ^ w) >>> 0) / 4294967296; };
+export class ScreenLight {
+  constructor(list, image, marquees = []) {
+    const W = 512, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0, W, H); const px = x.getImageData(0, 0, W, H).data, lin = v => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    const mean = (u, v, w, h) => { const o = [0, 0, 0]; let n = 0; for (let j = Math.ceil(v * H); j < (v + h) * H - .5; j += 2) for (let i = Math.ceil(u * W); i < (u + w) * W - .5; i += 2) { const k = (j * W + i) * 4; for (let q = 0; q < 3; q++) o[q] += lin(px[k + q]); n++; } return o.map(q => q / n); };
+    this.sets = [[12, k => mean(k % 4 / 4, Math.floor(k / 4) / 8, 1 / 4, 1 / 8)], [8, k => mean(k / 8, 3 / 8, 1 / 8, 2 / 8)], [16, k => mean(k % 8 / 8, (Math.floor(k / 8) + 5) / 8, 1 / 8, 1 / 8)], , [2, k => mean(k / 2, 7 / 8, 1 / 2, 1 / 8)]].map(q => q && Array.from({ length: q[0] }, (_, k) => q[1](k)));
+    // marquees: bulbs shining down on the pavement (kind 5) and the lit boards (6), always the same warm colour
+    this.S = [...list, ...marquees.flatMap(([, e, n, az, w, g], i) => { const c = Math.cos(az * Math.PI / 180), s = Math.sin(az * Math.PI / 180), k = Math.min(11, w * .5); return [[e + c * 1.6, n + s * 1.6, g + 3.8, az, k, 3, 0, 5, 0, 0, 1, k, i], [e, n, g + 5, az, k, 2.4, 3.2, 6, 0, 0, 1, k, i]]; })].map(([e, n, y, az, w, h, d, k, ad, , , , g]) => { const a = az * Math.PI / 180, m = k === 5 ? [0, -1, 0] : [Math.cos(a), 0, -Math.sin(a)], A = w * h * (k > 4 ? 3 : 1), p = [e + m[0] * d, y, -n], cells = [], share = [], r = Math.min(REACH, 14 + 3.2 * Math.sqrt(A)), at = p.map((v, j) => (v - LO[j]) / SIZE[j] * N[j] - .5), R = SIZE.map((s, j) => r / s * N[j]);
+      for (let kz = Math.max(0, Math.ceil(at[2] - R[2])); kz <= Math.min(N[2] - 1, at[2] + R[2]); kz++) for (let ky = Math.max(0, Math.ceil(at[1] - R[1])); ky <= Math.min(N[1] - 1, at[1] + R[1]); ky++) for (let kx = Math.max(0, Math.ceil(at[0] - R[0])); kx <= Math.min(N[0] - 1, at[0] + R[0]); kx++) {
+        const v = [kx, ky, kz].map((g, j) => (g + .5) / N[j] * SIZE[j] + LO[j] - p[j]), l2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2, l = Math.sqrt(l2), cos = (v[0] * m[0] + v[1] * m[1] + v[2] * m[2]) / (l + .01); if (l > r || cos < -.05) continue; cells.push((kz * N[1] + ky) * N[0] + kx); share.push(A * Math.max(cos, .04) / (Math.PI * l2 + A) * (1 - (l / r) ** 2) ** 2); }
+      return { k, ad, phase: hash(g + 3) * .25, amber: hash(g + 5) >= .5 ? 0 : 1, cells: Uint32Array.from(cells), share: Float32Array.from(share), now: [0, 0, 0] }; });
+    this.next = 0; this.wait = 0; this.list = []; this.flag = new Uint8Array(N[0] * N[1] * N[2]); this.gain = gain;
+  }
+  colour(s, time) { if (s.k > 4) return s.k === 5 ? [.50, .32, .15] : [.26, .22, .18]; if (s.k === 3) return s.amber ? [.28, .17, .045] : [.26, .265, .28]; const L = this.sets[s.k], T = time / 12 + s.phase, t = Math.floor(T), f = Math.min(1, (T - t) / .06), a = L[(((s.ad + (t - 1) * 5) % L.length) + L.length) % L.length], b = L[(s.ad + t * 5) % L.length]; return a.map((v, j) => v + (b[j] - v) * f); }
+  update(time, dt, cam) {
+    if (Math.abs(cam.x + 20) > 900 || Math.abs(cam.z + 1270) > 1150) return; this.wait -= dt; let changed = false;
+    for (let q = 0; q < (this.warm ? 60 : this.S.length); q++) { const s = this.S[this.next++ % this.S.length], c = this.colour(s, time), d = c.map((v, j) => v - s.now[j]); if (Math.max(...d.map(Math.abs)) < .004) continue; const { cells, share } = s; for (let i = 0; i < cells.length; i++) { const o = cells[i] * 3, w = share[i]; F[o] += d[0] * w; F[o + 1] += d[1] * w; F[o + 2] += d[2] * w; if (!this.flag[cells[i]]) { this.flag[cells[i]] = 1; this.list.push(cells[i]); } } s.now = c; changed = true; }
+    this.warm = true; this.dirty ||= changed; if (!this.dirty || this.wait > 0) return; const H = THREE.DataUtils.toHalfFloat; for (const c of this.list) { const i = c * 3, j = c * 4; this.flag[c] = 0; D[j] = H(Math.max(0, F[i])); D[j + 1] = H(Math.max(0, F[i + 1])); D[j + 2] = H(Math.max(0, F[i + 2])); } this.list.length = 0; tex.needsUpdate = true; this.dirty = false; this.wait = .12;
+  }
+}

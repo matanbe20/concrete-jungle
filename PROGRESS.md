@@ -42,11 +42,11 @@ Midtown tiles only (25). JS heap 164-232 MB.
 - Landmark finishes: One World Trade Center (blue mirror glass), 3, 4 and 7 WTC, 8 Spruce Street (rippled steel), Woolworth Building and 40 Wall Street (green copper crowns).
 - Fixed: elevated roads and bridge ramps buckled between levels, because survey points of roads above and below were mixed. Each deck now keeps only points a drivable grade can join.
 
-- Times Square: 189 framed displays laid out on the surveyed walls that face the square, with news ribbons, changing adverts and visible diodes up close. The artwork is for invented brands, built from CC0 pictures. Wall positions are real; which screen hangs where, and its size, is an approximation.
+- Times Square: 167 framed displays laid out on the surveyed walls that face the square, with news ribbons, changing adverts and visible diodes up close. The artwork is for invented brands, built from CC0 pictures. Wall positions are real; which screen hangs where, and its size, is an approximation.
 
 - Night lighting: windows vary by building, floor and room and stay as separate glints at any distance; 78,000 street lamps as light points; skyline reflected in the rivers; headlight pools and glints; necklace lights on the suspension bridges; lit crowns; windows on One World Trade Center.
 
-- People: 16 textured, animated pedestrians from the Microsoft Rocketbox library (MIT), feet matched to walking speed, two detail levels, loaded after the city appears.
+- People: 32 textured, animated pedestrians from the Microsoft Rocketbox library (MIT), feet matched to walking speed, two detail levels, loaded after the city appears.
 - Cars: new bodies with wheel arches, curved cabins, spoked wheels, seams, lamps, grilles and mirrors. No openly licensed realistic car set was found, so these are original and generic.
 - Fixed: objects lower than about 2.4 m cast no shadow.
 - Speed with the new people and cars (same method as below): Top of the Rock 275 fps, Fifth Avenue 241, Times Square at night 214, W 46 St 234.
@@ -129,9 +129,11 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    - Known gaps there: no interiors, 2 World Trade Center is the low base of its plan, the station's street furniture and flags are generic
    - Done: Lower Manhattan towers: 21 stone, concrete and metal finishes and 10 more glass ones (`GRID` in `src/facade.js`, `pipeline/build_looks.py`), Woolworth's unbroken cream piers, the Winter Garden built from surveyed radii (`src/winter.js`), 34 doubled blocks taken out (`pipeline/twins.py`), `tests/test_downtown.mjs`
    - Known gaps there: crowns of 70 Pine and 20 Exchange Place are the survey's plain shapes; 111 Washington Street and smaller towers keep a finish chosen by age
-   - Then, asked for on the way: Times Square screens as real light sources (glow by day, light on pavement, people and facades at night); more kinds of people in the crowd, with one figure replaced
-   - Also asked for: the Broadway theatres (marquees, lit signs, posters, crowds before the show), with invented shows and posters; theatre names in plain lettering only
-   - Also asked for: a personal picture on one of the tall screens. It stays in a git-ignored folder and is not published unless the owner says so
+   - Done, asked for on the way: Times Square screens are light sources (`src/screenlight.js`): each display and marquee lights streets, walls, cars and people in the average colour of the picture it shows. Displays with a published size are modelled (Marriott Marquis, TSX Broadway, 701 Seventh Avenue, One Times Square) and run round corners. Street lamps inside the square are dimmed
+   - Done: 32 kinds of people instead of 16 (one figure replaced; people in uniform are rarer). The crowd is now one table sent once a frame, which paid for all of the above: Times Square at night 6.4 ms a frame before and after (2560x1440, RTX 5080, crowd uploads were 7.4 ms before that change)
+   - Done: 36 Broadway theatres (`src/theatres.js`, `pipeline/theatres.py`, `pipeline/build_shows.py`): marquee with bulbs, upright name sign, posters, poster cases, lobby doors; 16 invented shows; `tests/test_square.mjs`
+   - Known gaps there: every theatre has the same kind of front; Todd Haimes and the houses inside larger buildings (Marquis, Minskoff, Circle in the Square, Palace) have none; no queues before the show
+   - Done: a personal picture on one of the tall screens, on the owner's computer only: git-ignored folder, code only in the development build, and the publishing script leaves it out and checks that it is gone. Not published unless the owner says so
 3. Rockefeller Center and Radio City
 4. Ordinary buildings: brownstones, tenements, prewar blocks (doorways, stoops, cornices, storefronts)
    - Asked for with a photo of an Upper West Side side street: rows of brownstones wherever they really stand (old rowhouse blocks, from the city's building class and year built). Each house its own colour (brown, cream, pink, grey-blue, dark grey); tall stoop with solid sloping side walls, carved newel posts with domed caps and a handrail; arched doorway and parlour windows with iron grilles; rounded and angled bays; heavy cornice; railed area by the basement door, potted shrubs, wall lanterns. On the pavement: street trees in planted beds with low iron fences and flowers

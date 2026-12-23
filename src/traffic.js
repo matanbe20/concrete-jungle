@@ -1,6 +1,6 @@
 import { upload } from './pools.js';
 // Cars on the real street graph: legal directions, real lane counts, queues at red lights.
-import * as THREE from 'three/webgpu'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { normalWorld, attribute, varying, vec2, vec3, hash, instanceIndex, select, float, mix, smoothstep, normalView, positionLocal } from 'three/tsl'; import { U } from './env.js'; import { lampLight, skyVis } from './sky_occ.js'; import { tsGlow } from './ground.js';
+import * as THREE from 'three/webgpu'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; import { normalWorld, attribute, varying, vec2, vec3, hash, instanceIndex, select, float, mix, smoothstep, normalView, positionLocal } from 'three/tsl'; import { U } from './env.js'; import { lampLight, skyVis } from './sky_occ.js'; import { screenLight } from './screenlight.js';
 const PAINT = [[.02, .02, .022], [.45, .45, .46], [.22, .23, .24], [.68, .68, .67], [.04, .055, .11], [.20, .02, .02], [.08, .08, .09]];
 import { vehicle } from './vehicles.js'; import { CarLights } from './night.js';
 const KIND = ['sedan', 'suv', 'taxi', 'van', 'bus'];
@@ -8,7 +8,7 @@ export class Traffic {
   constructor(scene, tiles, pools, max = 900) {
     this.S = new Map(); this.start = new Map(); this.max = max; this.cars = []; const k = varying(attribute('kind', 'float'), 'ck'), is = v => k.sub(v).abs().lessThan(.5); const make = (c, parked) => { const m = new THREE.MeshStandardNodeMaterial();
     m.colorNode = select(is(0), c, select(is(1).or(is(9)), vec3(.018, .022, .025), select(is(2), vec3(.022), select(is(3), vec3(.7), select(is(4), vec3(.30, .015, .012), select(is(6), vec3(.75, .65, .4), select(is(7), vec3(.36), select(is(8), vec3(.6, .55, .4), vec3(.03)))))))));  m.roughnessNode = select(is(0), float(.20), select(is(1).or(is(9)), float(.05), float(.6))); m.metalnessNode = select(is(0), float(.2), select(is(7), float(.8), float(0)));
-    const nightLit = m.colorNode.mul(normalWorld.y.mul(.42).add(.58)).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.5).add(tsGlow().mul(1.6)).add(.012)).mul(U.night); m.aoNode = skyVis(float(1), 0);
+    const nightLit = m.colorNode.mul(normalWorld.y.mul(.42).add(.58)).mul(vec3(1, .64, .36).mul(lampLight(vec2(0))).mul(.5).add(screenLight(normalWorld.mul(.7)).mul(1.5)).add(.012)).mul(U.night); m.aoNode = skyVis(float(1), 0);
     m.emissiveNode = parked ? nightLit : select(is(3), vec3(1, .93, .8).mul(U.night.mul(14).add(.3)), select(is(4), vec3(1, .03, .02).mul(U.night.mul(5).add(.05)), select(is(6), vec3(1, .8, .45).mul(U.night.mul(3)), select(is(9), vec3(.86, .93, 1).mul(U.night).mul(positionLocal.y.sub(1.2).mul(.55).add(.12)), nightLit)))); return m; };
     const m = make(varying(attribute('icol', 'vec3'), 'cc')), ph = varying(attribute('idat', 'vec4').x, 'ph').mul(6.999).floor(), park = make(PAINT.reduceRight((n, p, i) => n ? select(ph.lessThan(i + .5), vec3(...p), n) : vec3(...p), null), 1);
     this.lights = new CarLights(scene, max);

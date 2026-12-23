@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'; import { CATHEDRAL } from './cathedral.js'; import { FLATIRON } from './flatiron.js'; import { MOMA_TOWER, ONE57, CURVES, G57 } from './row.js'; import { BOOTH } from './duffy.js'; import { TERMINAL, terminalShift } from './terminal.js';
 import { h1, pulse, sparkle } from './pattern.js'; import { ONE_WTC } from './onewtc.js'; import { OCULUS, ARTS } from './wtc.js'; import { BENNETT } from './herald.js'; import { MACYS, MACYS_CORNER, macysShift } from './macys.js'; import { MET, metShift } from './met.js'; import { EMPIRE } from './empire.js'; import { LIBRARY, libraryShift } from './library.js'; import { ARCH } from './washington.js'; import { CHRYSLER, CROWN_Y } from './chrysler.js'; import { LIBERTY } from './liberty.js';
 import { Fn, If, attribute, positionLocal, positionGeometry, normalGeometry, texture, textureLoad, ivec2, int, vec2, vec3, vec4, float, floor, fract, mix, step, smoothstep, clamp, max, min, abs, sin, exp, dot, normalize, reflect, cameraPosition, positionWorld, cameraViewMatrix, fwidth, varying, faceDirection, select, hash, mx_noise_float, pow, property, vec3 as v3 } from 'three/tsl';
-import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js';
+import { output, dFdx, dFdy } from 'three/tsl'; import { shopSigns } from './signs.js'; import { U } from './env.js'; import { skyVis, lampLight } from './sky_occ.js'; import { mirrored } from './mirror.js'; import { screenLight } from './screenlight.js';
 // per style: bay width, window half-width, sill, head (fractions of a storey), recess, texture layer, sash type
 //            brownstone tenement prewar castiron curtain postwar deco glassres civic industrial
 const S = {
@@ -144,7 +144,7 @@ export function facadeMaterial(tex, table) {
         const sc_ = mix(mix(vec3(.02, .022, .026), vec3(.27, .02, .02), step(.6, sh1)), mix(vec3(.02, .06, .17), vec3(.02, .10, .05), step(.7, sh1)), step(.66, sh0)), bh = h1f.mul(.15), sw = bh.mul(8), wd = bw.mul(3), cx = fract(bx.div(3)).sub(.5).mul(wd), ci = floor(h1(vec2(shop, seed.mul(43))).mul(64)), sc1 = vec2(float(1).div(sw.mul(4)), float(-1).div(bh.mul(16))), q = vec2(cx.div(sw).add(.5), gyl.sub(sb0).div(sb1.sub(sb0)).oneMinus());
         const L = texture(shops, vec2(ci.mod(4).add(clamp(q.x, .004, .996)).div(4), floor(ci.div(4)).add(q.y).div(16))).grad(px_.mul(sc1), py_.mul(sc1)).r;
         col.assign(mix(sc_, vec3(.75, .72, .66), L)); rough.assign(.45); nor.assign(N); emi.assign(mix(sc_.mul(.35), vec3(1, .86, .66).mul(1.3), L).mul(U.night)); });
-      emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); // street-lamp spill + bounce
+      emi.addAssign(col.mul(metal.oneMinus()).mul(U.night).mul(vec3(1, .64, .36).mul(lampLight(N.xz.mul(4)).mul(exp(max(y.sub(4), 0).div(-6))).mul(.42)).add(vec3(1, .75, .55).mul(exp(max(y, 0).div(-60)).mul(.022))))); emi.addAssign(col.mul(metal.oneMinus()).add(.012).mul(screenLight(N))); // street-lamp spill + bounce, light of the Times Square screens
       If(back, () => { col.assign(base.mul(md).mul(.8)); rough.assign(.9); emi.assign(vec3(0)); nor.assign(N.negate()); });
     });
     If(gridded, () => { const yy = P.y.sub(ground), slope = N.y.greaterThan(.12).and(N.y.lessThan(.96));
