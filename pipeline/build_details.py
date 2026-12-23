@@ -5,7 +5,7 @@ import json, pickle, sys, numpy as np, shapely
 from shapely import STRtree
 from config import *
 from build_tiles import Z as dem, local
-KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower railb railh string pile lampb lamph rstoop rdoor rwin rlint rbay rbaya bed".split())}
+KIND = {k: i for i, k in enumerate("cornice escape ac awning canopy stoop bench plamp basket table hydrant bollard fence hedge wall shrub flag flower railb railh string pile lampb lamph rstoop rdoor rwin rlint rbay rbaya bed tdoor tdoorg portal".split())}
 rng = np.random.default_rng(11); OUTR = []
 def put(k, x, n, z, ry, sx=1, sy=1, sz=1, seed=None):
     x = np.atleast_1d(np.asarray(x, "f8")); m = len(x); f = lambda v: np.broadcast_to(np.asarray(v, "f8"), m)
@@ -56,7 +56,17 @@ def buildings(then=None):
             if rng.random() < .42: w = min(3, k[a]) * bw[a]; e = P(np.array([a]), np.array([(q + .5) * w])); put("awning", e[:, 0], e[:, 1], g[a] + h1[a] * .79, ry[a], w * .94, 1, .8 + .5 * rng.random())
     # entrance canopies of larger apartment houses, stoops of row houses: widest street wall of each building
     big = np.zeros(m, bool); od = np.lexsort((-W, b)); fb = np.concatenate([[True], b[od][1:] != b[od][:-1]]); big[od[fb]] = True
-    i = np.nonzero(big & (use < 1.5) & (fl >= 9) & (W > 12) & (r[:, 3] < .55) & np.isin(st, [2, 5, 1, 8]) & (bl < g + 2))[0]; e = P(i, W[i] / 2); put("canopy", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], 1, 1, 1, r[i, 4])
+    # street doors: tenements in an end bay beside the shop or in the middle, prewar blocks as near the middle as the wall allows, under the canopy. The stone matches the wall shader (tc there)
+    tc = thash(np.float32(seed) * np.float32(318.7)); shop = ret > .5; f = ~modelled & (bl < g + 2) & (H > 7) & (h1 > 2.7)
+    def door_at(i, half, ends): # one place per building: a stepped front is many wall pieces, and the widest need not reach the ground. Every bay of each piece is tried, wide pieces first
+        n_ = np.minimum(k[i], 40).astype(int); a = np.repeat(i, n_); c = np.concatenate([np.arange(q) for q in n_]); c = c + np.maximum(k[a] - 40, 0) // 2; u = (c + .5) * bw[a]; last = (r[a, 5] < .5) & ((k[a] - 1) % 3 != 1); want = np.where(ends & shop[a], np.where(last, k[a] - 1, 0), k[a] // 2); q = (u > half - .1) & (u < W[a] - half + .1); a, c, u, want = a[q], c[q], u[q], want[q]
+        q = on(a, u - half * .85, g[a] + 1.6) & on(a, u + half * .85, g[a] + 1.6); a, c, u, want = a[q], c[q], u[q], want[q]; o_ = np.lexsort((np.abs(c - want), -np.round(W[a], 1), b[a])); a, u = a[o_], u[o_]; q = np.r_[True, b[a][1:] != b[a][:-1]]; return a[q], u[q]
+    pi, pu = door_at(np.nonzero(f & (st == 2) & (W > 8))[0], 1.8, False); e = P(pi, pu); z = dem(*(e + n[pi] * .8).T) + .15; put("portal", e[:, 0], e[:, 1], z, ry[pi], 1, np.clip((g[pi] + h1[pi] * np.where(shop[pi], .98, 1.02) - z) / 4, .72, 1.25), 1, tc[pi])
+    i, u = door_at(np.nonzero(f & (W > 3.6) & (k >= np.where(shop, 2, 1)) & ((st == 1) | (st == 2) & ~np.isin(b, b[pi])))[0], .9, True); e = P(i, u); z = dem(*(e + n[i] * .8).T) + .15; sc = np.clip(bw[i] / 2.25, .8, 1.12); tone = np.where(st[i] == 2, .6, tc[i])
+    for m_, o_ in ((r[i, 6] < .5, "tdoor"), (r[i, 6] >= .5, "tdoorg")): put(o_, e[m_, 0], e[m_, 1], z[m_], ry[i[m_]], sc[m_], np.clip((g[i] + h1[i] * .79 - np.where(shop[i], .34, 0) - z) / 3.3, .74, 1.1)[m_], 1, tone[m_])
+    print("street doors: portals", len(pi), "house doors", len(i), "tenements without", len(np.setdiff1d(b[st == 1], b[i])), "prewar without", len(np.setdiff1d(b[st == 2], np.r_[b[i], b[pi]])))
+    # entrance canopies of larger apartment houses, over the portal where there is one
+    ci = np.concatenate([pi, np.nonzero(big & np.isin(st, [5, 1, 8]))[0]]); cu = np.concatenate([pu, ((k // 2 + .5) * bw)[ci[len(pi):]]]); q = (use[ci] < 1.5) & (fl[ci] >= 9) & (W[ci] > 12) & (r[ci, 3] < .55) & (bl[ci] < g[ci] + 2); i, u = ci[q], cu[q]; e = P(i, u); put("canopy", e[:, 0], e[:, 1], dem(*(e + n[i] * 1.5).T) + .15, ry[i], 1, 1, 1, r[i, 4])
     # rowhouses (the street wall of each): the parlour floor lies 2.35 m up, reached by a stoop as long as the pavement allows; where it is too narrow the door is at street level
     i = np.nonzero(big & row & (W > 3.6) & (W < 13) & (bl < g + 2) & (yr < 1925))[0]; K = k[i]; left = r[i, 5] < .85; half_ = np.minimum(1.06 * np.clip(bw[i] / 1.85, .85, 1.12), W[i] / 2); du = np.where(left, np.maximum(.5 * bw[i], half_), W[i] - np.maximum(.5 * bw[i], half_)); e = P(i, du); f = on(i, du, g[i] + 3.6); i, K, left, du, e = i[f], K[f], left[f], du[f], e[f]
     RT = STRtree(S["road"][1]); room = np.full(len(i), 9.0)
