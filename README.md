@@ -4,7 +4,7 @@ An explorable 3D Manhattan in the browser, built with Three.js (WebGPU) from ope
 
 **Live page:** https://matanbe20.github.io/concrete-jungle/
 
-**Status: in progress.** You can fly and walk around the whole island, with simplified real buildings for Brooklyn, Queens, the Bronx and New Jersey. Midtown has had the most visual work. Hand-detailed landmarks, address search, the guided tour and quality presets are not published yet. See [PROGRESS.md](PROGRESS.md) and [PLAN.md](PLAN.md).
+**Status: in progress.** You can fly, walk and drive around the whole island, with simplified real buildings for Brooklyn, Queens, the Bronx and New Jersey. Midtown has had the most visual work. Hand-detailed landmarks, address search, the guided tour and quality presets are not published yet. See [PROGRESS.md](PROGRESS.md) and [PLAN.md](PLAN.md).
 
 Viewpoints: add `?v=topofrock`, `?v=fifth`, `?v=times`, `?v=street46`, `?v=park` or `?v=dumbo` to the address. Use a desktop browser with WebGPU. Browsers without it fall back to WebGL2, which has only been checked from one viewpoint.
 
@@ -58,7 +58,7 @@ uv run python pipeline/build_market.py   # pictures for the curved market displa
 uv run python pipeline/skyline_svg.py    # the loading screen's skyline, from the real buildings
 npm run dev
 ```
-`npm test` runs the sun-position and landmark accuracy tests. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, `node tests/test_panel.mjs` checks the panel, presets and tour, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
+`npm test` runs the sun-position and landmark accuracy tests. `node tests/test_carphysics.mjs` measures the car (acceleration, braking, cornering); `node tests/test_drive.mjs` and `node tests/test_drive_input.mjs` drive it in the city, `node tools/drivesmooth.mjs` records frame times at speed. With the dev server running, `node tests/test_controls.mjs` checks movement `node tests/test_find.mjs` checks address search, `node tests/test_cathedral.mjs` checks St. Patrick's, `node tests/test_liberty.mjs` checks the Statue of Liberty, `node tests/test_details.mjs` checks street and park details, `node tests/test_panel.mjs` checks the panel, presets and tour, and `node tests/test_roam.mjs` flies the island three times and checks for errors and memory growth.
 
 ## Data and licences
 | Source | Used for | Terms |
@@ -124,6 +124,15 @@ City data is provided by the City of New York without warranty; this project is 
 - Hudson shore: outlines of piers, floating docks, Little Island, ships and aircraft are from NYC Open Data and OpenStreetMap; deck heights come from the lidar terrain where it shows the deck, otherwise 2.35 m is assumed. Not surveyed: where each pile and stone stands, the kind of railing (one kind for Battery Park City, one for Hudson River Park), and 378 of the 873 lamps (a row every 23 m where none is mapped). Pier buildings have the right outline and height with a typical wall: blue steel at Chelsea Piers, white panels at the passenger terminal. Little Island's height between its known points follows the number of steps mapped on its stairs; its 115 pots stand on a regular grid, while the real island has 132.
 - The Intrepid, Growler, Concorde, Lilac, Sherman Zwicker, John J. Harvey and Frying Pan lie where OpenStreetMap maps them, modelled from photographs and simplified; aircraft on deck have mapped outlines but plain bodies and paint. The cruise ship at Pier 88, the boats in the marinas and every moving boat are invented, as are their liveries.
 
+Driving:
+
+- The car is an invented saloon, not a real model. Its physics are a simulation with plausible figures (1,560 kg, rear-wheel drive), checked against ordinary road-car values, not measured from a car.
+- It has no engine sound, no damage, and nobody can be hurt: people step aside and cars are pushed away.
+- Traffic lights and signs do not bind you. One-way streets only decide which way you start.
+- Up to the Brooklyn, Manhattan and Williamsburg Bridges one drives from the street on the Manhattan side. Where the surveyed roadway and the surveyed street do not meet there (by 0.3 to 3 m), a sloping piece of road was added. The far ends, and both ends of the Queensboro and George Washington Bridges, have no ramps: the road stops at an invisible barrier.
+- The arch and colonnade of the Manhattan Bridge are drawn as an ordinary building, so one drives around them, not through.
+- Tunnels, the FDR Drive under its decks and car parks cannot be entered.
+
 ## Moving around
 
 Press / or use the box at the top left to find an address or place. Click any building to see its height, floors, year built and use.
@@ -131,3 +140,5 @@ Press / or use the box at the top left to find an address or place. Click any bu
 The button at the top right (or T) opens time, date, weather and graphics quality. Auto quality starts at High and steps down until the frame rate holds. "Take the tour" plays ten camera moves from morning to night; the arrow keys skip between places and Esc ends it.
 
 Click the city and move the mouse (or drag) to look; Esc frees the mouse. WASD or the arrow keys move, Shift is faster, E and Q go up and down, the wheel sets flying speed. F switches between flying and walking at street level, 1 to 5 jump to viewpoints, `[` and `]` step the time by half an hour. On a touch screen, one finger looks and two fingers move. `node tests/test_controls.mjs` checks this with real input (dev server running).
+
+"Drive a car" puts you in the nearest lane, seen from behind. W is gas, S brakes and then reverses, A and D steer, Space is the handbrake, R puts the car back onto the street, F gets out. The mouse looks around the car and the wheel moves the camera nearer or farther. A game controller works (triggers and left stick), and touch screens get buttons. Get back in with the same button while you are within 60 m of the car.

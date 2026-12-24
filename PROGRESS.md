@@ -182,6 +182,13 @@ Three laps of the island: heap 429-432 MB, GPU 799-801 MB, no growth. The hitch 
    Next: UN
 6. Street life (bus lanes and stops, seated people, viaduct traffic), seasons, sound
 
+## Driving (done)
+- `src/carphysics.js` (tyres, springs, gearbox, ABS, traction and stability control at 1 ms steps), `src/roads.js` (ground, kerbs, walls, trees and parked cars from the loaded tiles), `src/drive.js` (collisions, chase camera, dashboard, keyboard, touch, game controller), `src/mycar.js` (the car), `src/ramps.js` with `tools/ramps.mjs` (road between bridge decks and streets)
+- Measured in the simulation: 0 to 100 km/h in 6.3 s, 230 km/h top speed, 100 to 0 in 38 m dry and 57 m wet, 0.97 g in a corner, 11.2 m turning circle
+- Traffic waits for the car and gets pushed aside when hit, people step out of its way
+- 2560x1440, RTX 5080, frame cap 60: no frame over 34 ms in 75 s at up to 140 km/h; driving costs 0.3 ms a frame. Heap level over three laps of the city. Not measured on a mid-range card, nor with a real game controller or phone
+- Open there: engine sound, damage, the Manhattan Bridge arch and colonnade (drawn as an ordinary building), ramps at the other bridge ends
+
 ## Still open
 - Street details seen in reference photos: red bus lanes, bollards, bus stops, mottled concrete sidewalks
 - Hand-detailed landmarks (see 5), traffic on the Park Avenue Viaduct and the other bridges, people sitting on the red steps, more review rounds
