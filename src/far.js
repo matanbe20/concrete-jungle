@@ -13,22 +13,22 @@ export class Far {
     // one texel per 512 m tile: 255 while the detailed tile is on screen, so shaders can hide the matching piece of the merged far meshes
     this.flag = new THREE.DataTexture(new Uint8Array(64 * 64), 64, 64, THREE.RedFormat); this.flag.minFilter = this.flag.magFilter = THREE.NearestFilter; this.flag.needsUpdate = true; this.flags = new Map();
     this.facade = facade; const id = attribute('tid', 'vec4').mul(255).round(); facade.positionNode = select(textureLoad(this.flag, ivec2(int(id.x), int(id.y))).r.greaterThan(.5), vec3(0), shownPosition());
-    this.scene = scene; this.tiles = tiles; this.ctx = massing(); this.done = 0; this.total = 1; }
+    this.scene = scene; this.tiles = tiles; this.ctx = massing(); this.done = 0; this.total = 1; this.big = /[?&]far1\b/.test(location.search) ? 1 : 2; }
   async init() {
     const [j, hb, lb, far] = await Promise.all([fetch(BASE + 'tiles/ctx.json').then(r => r.json()), gun('tiles/ctx_h.bin'), gun('tiles/ctx_l.bin'), fetch(BASE + 'tiles/far.json').then(r => r.json())]); const t = await picture(BASE + 'tiles/ctx.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), c = texture(t, positionWorld.xz.sub(vec2(j.x0, j.z0)).div(vec2(j.w, j.h))); m.colorNode = c.rgb; m.maskNode = c.a.greaterThan(.5).and(textureLoad(this.flag, ivec2(int(floor(positionWorld.x.div(512)).add(32)), int(floor(positionWorld.z.negate().div(512)).add(32)))).r.lessThan(.5)); m.roughness = .95; m.emissiveNode = c.rgb.mul(vec3(1, .64, .36)).mul(lampLight(vec2(0)).mul(.9).add(.012)).mul(U.night); this.ground(j, new Int16Array(hb), new Uint8Array(lb), m); this.load(far.n);
   }
   ground(j, H, L, mat) {
-    const S = j.step, K = 16, G = new Map(), at = (i, k) => H[Math.min(j.gh - 1, k) * j.gw + Math.min(j.gw - 1, i)] / 50 - .35; // 512 m pieces, drawn in 2 km blocks
+    const S = j.step, K = 16, G = new Map(), at = (i, k) => H[Math.min(j.gh - 1, k) * j.gw + Math.min(j.gw - 1, i)] / 50 - .35; // 512 m pieces, drawn in 4 km blocks
     const ox = Math.floor(j.x0 / 512) * 512, oz = Math.floor(j.z0 / 512) * 512; for (let px = ox; px < j.x0 + j.w; px += 512) for (let pz = oz; pz < j.z0 + j.h; pz += 512) {
       let land = 0; const P = [], I = []; for (let k = 0; k <= K; k++) for (let i = 0; i <= K; i++) { const x = px + i * S, z = pz + k * S, u = Math.max(0, Math.min(j.gw - 1.001, (x - j.x0) / S)), v = Math.max(0, Math.min(j.gh - 1.001, (z - j.z0) / S)), a = u | 0, b = v | 0, f = u - a, g = v - b; land |= L[b * j.gw + a]; P.push(x, (at(a, b) * (1 - f) + at(a + 1, b) * f) * (1 - g) + (at(a, b + 1) * (1 - f) + at(a + 1, b + 1) * f) * g, z); if (i < K && k < K && x >= j.x0 - 1 && z >= j.z0 - 1 && x + S <= j.x0 + j.w && z + S <= j.z0 + j.h) { const q = k * (K + 1) + i; I.push(q, q + K + 1, q + 1, q + 1, q + K + 1, q + K + 2); } }
-      if (!land || !I.length) continue; const id = 'b' + Math.floor(px / 2048) + '_' + Math.floor(pz / 2048); if (!G.has(id)) G.set(id, { P: [], I: [] }); const q = G.get(id), n = q.P.length / 3; for (const v of P) q.P.push(v); for (const v of I) q.I.push(v + n); }
+      if (!land || !I.length) continue; const id = 'b' + Math.floor(px / 2048 / this.big) + '_' + Math.floor(pz / 2048 / this.big); if (!G.has(id)) G.set(id, { P: [], I: [] }); const q = G.get(id), n = q.P.length / 3; for (const v of P) q.P.push(v); for (const v of I) q.I.push(v + n); }
     for (const [id, q] of G) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.P, 3)); g.setIndex(q.I); g.computeVertexNormals(); g.computeBoundingSphere(); const x = new THREE.Mesh(g, mat); x.receiveShadow = true; x.name = 'fg'; x.matrixAutoUpdate = false; this.scene.add(x); }
   }
   load(n) { this.total = n; let next = 0; const W = Array.from({ length: 3 }, () => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), go = () => next < n ? w.postMessage({ id: next, url: BASE + 'tiles/far/' + next++ + '.bin', bundle: 1 }) : w.terminate(); w.onmessage = ({ data }) => { if (data.err) console.error(data.err); else for (const { h, out } of data.list) this.build(h, out); this.done++; if (this.done === n) this.merge(); go(); }; go(); return w; }); }
   build(h, o) { (this.cells ||= []).push({ h, o }); }
-  // cells share meshes (boroughs 2 km, Manhattan 1 km): the cost of a frame is mostly the number of objects, not their triangles
-  merge() { const own = this.cells.filter(c => c.h.far === 'm'), rest = this.cells.filter(c => c.h.far !== 'm'); this.cells = null; this.join(rest, 2048, 32, 16, this.ctx, 'fc'); this.join(own, 1024, 64, 32, this.facade, 'fm'); }
+  // cells share meshes (boroughs 4 km, Manhattan 2 km): the cost of a frame is mostly the number of objects, not their triangles
+  merge() { const own = this.cells.filter(c => c.h.far === 'm'), rest = this.cells.filter(c => c.h.far !== 'm'); this.cells = null; const B = this.big; this.join(rest, 2048 * B, 32, 16 / B, this.ctx, 'fc'); this.join(own, 1024 * B, 64, 32 / B, this.facade, 'fm'); }
   join(cells, S, from, to, mat, name) { // from/to: position steps per metre before and after
     const G = new Map(), K = 32767 / to, f = to / from; for (const c of cells) { const k = Math.floor(c.h.c[0] / S) + '_' + Math.floor(c.h.c[1] / S); (G.get(k) || G.set(k, []).get(k)).push(c); }
     for (const [k, L] of G) {
